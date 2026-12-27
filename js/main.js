@@ -1,7 +1,7 @@
 'use strict';
 // ---- a run: the altar, the town's floors, the keeper of the fire, the candle choice, and the ash flowing back ----
 const $ = byId;
-const OV = { title: $('ov-title'), perk: $('ov-perk'), arms: $('ov-arms'), route: $('ov-route'), shop: $('ov-shop'), pause: $('ov-pause'), choice: $('ov-choice'), ending: $('ov-ending'), save: $('ov-save'), book: $('ov-book') };
+const OV = { title: $('ov-title'), perk: $('ov-perk'), arms: $('ov-arms'), route: $('ov-route'), shop: $('ov-shop'), pause: $('ov-pause'), choice: $('ov-choice'), ending: $('ov-ending'), save: $('ov-save'), book: $('ov-book'), mode: $('ov-mode') };
 const HEAL_COST = 15, HEAL_AMT = 20, MAXUP_COST = 45, MAXUP_AMT = 15;
 const CHOICE_KEYS = ['share', 'devour', 'keep'];
 const ROUTE_NAME = { neutral: '初火', share: '分火 · 暖金', devour: '吞火 · 炽绯', keep: '守火 · 澄青' };
@@ -39,8 +39,6 @@ function moveCard(sel, dir) {
 // ---- building a level ----
 function spawnFromLevel(L) {
   const diff = L.ch ? diffOf(L.ch, Math.min(L.floor, FLOORS + 1)) : 1;
-  const up = Math.min(UMBRA.eliteCap, UMBRA.elite * umbraOf(G.run)); // 影势: more elites (state.js)
-  const elite = L.kind === 'elite' ? 0.4 + up / 2 : (diff >= 3 ? Math.min(0.2, (diff - 2) * 0.03) : 0) + up;
   // 吞火: from the chapter after a keeper was swallowed, some shadows have learned his craft (state.js KEEPER_CRAFT)
   const crafts = craftsOf(G.run), learn = Math.min(DEVOUR_WORLD.learnCap, DEVOUR_WORLD.learn * crafts.length);
   const craftFor = t => {
@@ -51,7 +49,7 @@ function spawnFromLevel(L) {
   G.enemies = L.spawns.map(s => {
     const D = EDEF[s.type];
     return new Enemy(s.type, s.tx * T + (T - D.w) / 2, (s.ty + 1) * T + (s.dy || 0), diff, { phase: s.phase, form: s.form, heal: s.heal, statue: s.statue, kinds: s.kinds, lead: s.lead,
-      craft: craftFor(s.type), veiled: s.veiled, elite: !D.boss && !D.friendly && !D.fixed && !D.noElite && Math.random() < elite });
+      craft: craftFor(s.type), veiled: s.veiled, tier: D.boss || D.friendly || D.fixed || D.noElite ? 1 : s.tier || tierRoll(diff, L.kind) }); // (tiers.js)
   });
   G.pickups = L.tears.map(s => makePickup('tear', s.x, s.y));
   G.shots = []; G.hazards = []; G.flames = []; G.fx = []; G.texts = []; G.bumps = []; Particles.list = [];
@@ -97,9 +95,12 @@ function buildLevel() {
 }
 
 // ---- 序幕 · 初火祭坛 ----
-function startRun() {
+// mode: 简单 or 困难, from the mode screen. A run begun again (灰烬倒流, or after an ending) goes on in the one it had
+function startRun(mode) {
+  const m = MODES[mode] ? mode : (G.run && G.run.mode) || Meta.data.mode || 'easy';
   Sfx.init(); hideBanner(); Dialog.cancel();
-  G.run = newRunState(); deriveFromChoices(G.run);
+  G.run = newRunState(); G.run.mode = m; deriveFromChoices(G.run);
+  if (Meta.data.mode !== m) { Meta.data.mode = m; Meta.save(); }
   buildLevel();
   const L = G.level;
   G.npc = { x: L.matchSpot.x, y: L.matchSpot.y, state: 'idle', t: 0, flame: true };
@@ -440,6 +441,7 @@ const ENDING_GAP = 1.9; // seconds between lines
 function playEnding(id) {
   const R = G.run, M = Meta.data, S = STORY.endings, E = S[id], dawn = id === 'dawn_zero', ov = $('ov-ending');
   const notesBefore = bookNoteCount(M), fresh = Meta.unlock('unlocked_endings', id);
+  if (R.mode === 'hard') Meta.unlock('hard_endings', id); // a gem in the crown on the title's roof (title.js)
   if (dawn && !M.dawn_cleared) { M.dawn_cleared = true; Meta.save(); } // from now on the title is morning and the word is a word
   const book = bookNoteCount(M) > notesBefore ? fmt(dawn ? STORY.book.toast_last : STORY.book.toast_route) : ''; // a chapter for this road, or the last page
   const fates = dawn ? S.keepers_dawn : S.keepers;
@@ -455,7 +457,7 @@ function playEnding(id) {
   });
   after.style.animationDelay = (0.8 + lines.length * ENDING_GAP) + 's';
   const normal = seenNormalEndings(M).length;
-  $('ending-note').textContent = `${ROUTE_NAME[R.route]} · 净化的影 ${R.purified} · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length} · 结局 ${M.unlocked_endings.length}/4` +
+  $('ending-note').textContent = `${ROUTE_NAME[R.route]} · ${modeOf(R).name} · 净化的影 ${R.purified} · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length} · 结局 ${M.unlocked_endings.length}/4` +
     (fresh ? '（新）' : '') + '。' + book + (normal < 3 && !dawn ? '换一种火再走一次，结局会不一样。' : '');
   clearEndingTimers(); G.closingShown = false;
   const at = i => (0.8 + i * ENDING_GAP) * 1000, closing = dawn ? 'altar_dawn' : 'altar';
@@ -682,7 +684,7 @@ function openPause() {
   const R = G.run, M = Meta.data;
   $('pause-arm').innerHTML = armPauseHTML(R);
   $('pause-perks').innerHTML = perkGlyphsHTML(R) || '<span class="biome">还没有祝福</span>'; $('pause-ways').innerHTML = waysHTML(R, true);
-  $('pause-story').textContent = `${chapterInfo(R.chapter).name} · 第 ${M.run_count + 1} 次轮回 · 火色：${ROUTE_NAME[R.route]}${umbraOf(R) ? ` · 影势 ${umbraOf(R)}` : ''} · 烛泪 ${R.wax_tears} · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length}`;
+  $('pause-story').textContent = `${chapterInfo(R.chapter).name} · 第 ${M.run_count + 1} 次轮回 · ${modeOf(R).name} · 火色：${ROUTE_NAME[R.route]}${umbraOf(R) ? ` · 影势 ${umbraOf(R)}` : ''} · 烛泪 ${R.wax_tears} · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length}`;
   Sfx.syncButton();
   setState('pause'); focusFirst('#btn-resume');
 }
@@ -691,11 +693,25 @@ function toggleMute() {
   toast(Sfx.muted ? '已静音' : '声音已打开');
 }
 function renderTitle() {
-  const M = Meta.data;
+  const M = Meta.data, hard = M.hard_endings.length;
   $('title-name').textContent = STORY.title.name; $('title-latin').textContent = STORY.title.latin;
-  $('meta-line').textContent = `轮回 ${M.run_count} 次 · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length} · 结局 ${M.unlocked_endings.length}/4 · 常亮的路灯 ${M.lit_lamp_ids.length} 盏`;
+  $('meta-line').textContent = `轮回 ${M.run_count} 次 · 记忆碎片 ${M.unlocked_lore_ids.length}/${STORY.lore.length} · 结局 ${M.unlocked_endings.length}/4 · 常亮的路灯 ${M.lit_lamp_ids.length} 盏${hard ? ` · 困难通关 ${hard}/4` : ''}`;
   $('book-new').hidden = !bookUnseen(M).length;
 }
+// ---- 简单 or 困难: asked when a run is started from the title ----
+// What each means, in a few words; the numbers come from the tables (MODES in state.js, HIT in core.js), so they are not typed twice
+const MODE_RULES = {
+  easy: m => ['影少一些，多是淡影', `挨一下扣 ${Math.round(HIT * m.hit)} 火`, '司火者按平常的节奏'],
+  hard: m => ['影多出一大半，四个等级都有，1-3 起会遇见夜影', `挨一下扣 ${Math.round(HIT * m.hit)} 火`, '司火者更结实，歇得更短', '好祝福更容易出现，通关后标题画面会留下记号']
+};
+function openMode() {
+  const S = STORY.modes, last = MODES[Meta.data.mode] ? Meta.data.mode : 'easy'; // the last one chosen has the focus
+  $('mode-title').textContent = fmt(S.title);
+  $('modes').innerHTML = Object.entries(MODES).map(([k, m], i) => `<button class="card mode-card" data-mode="${k}"><div class="card-name">${m.name}</div><p class="mode-line">${fmt(S[k])}</p>` +
+    `<ul class="mode-rules">${MODE_RULES[k](m).map(t => `<li>${t}</li>`).join('')}</ul><span class="card-key">按 ${i + 1} 选择</span></button>`).join('');
+  openedAt = performance.now(); setState('mode'); focusFirst(`#modes .card[data-mode="${last}"]`);
+}
+function closeMode() { setState('title'); focusFirst('#btn-start'); }
 // ---- 清除存档: the level progress only, or everything ----
 function openSave() {
   document.querySelectorAll('#save-options .card').forEach(c => c.classList.remove('armed'));
@@ -713,7 +729,7 @@ function goTitle() {
 
 // ---- HUD & loop ----
 function updateHUD() {
-  const R = G.run, p = G.player, L = G.level; streakHUD(p);
+  const R = G.run, p = G.player, L = G.level; streakHUD(p); vigorHUD(p);
   const visited = L.lamps.filter(l => l.visited).length, secs = G.timer ? Math.ceil(G.timer / 60) : 0, col = flameNow();
   const weather = rainLabel() || windLabel(), tide = tideLabel();
   const key = [Math.ceil(R.flame_hp), R.flame_max, R.shield, R.wax_tears, R.chapter, R.floor, R.order.length, p.combo, visited, secs, col, weather, tide, !!(L.summit && L.summit.seen), R.wood_cold, R.umbraShown, R.weapon, R.wlv].join('|');
@@ -834,7 +850,10 @@ window.addEventListener('resize', () => { fit(); if (G.state === 'book') Book.re
 
 // ---- wiring ----
 const on = (id, fn) => $(id).addEventListener('click', fn);
-on('btn-start', () => { if (STORY) startRun(); });
+on('btn-start', () => { if (STORY) openMode(); });
+on('mode-back', closeMode);
+$('modes').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && cardsReady()) startRun(c.dataset.mode); });
+$('modes').addEventListener('keydown', e => { if (e.repeat && e.code.endsWith('Enter')) e.preventDefault(); }); // an Enter held down on 点燃灯芯 picks nothing
 on('btn-save', () => { if (STORY) openSave(); });
 on('btn-book', () => Book.open('title'));
 on('btn-pause-book', () => Book.open('pause'));
@@ -894,6 +913,11 @@ window.addEventListener('keydown', e => {
     case 'ending': if (ADVANCE.includes(k) && !$('ov-ending').classList.contains('all')) { e.preventDefault(); skipEnding(); } break;
     case 'intro': if (ADVANCE.includes(k)) { e.preventDefault(); introNext(); } else if (k === 'Escape') { e.preventDefault(); endIntro(); } break;
     case 'save': if (k === 'Escape') { e.preventDefault(); setState('title'); focusFirst('#btn-start'); } break;
+    case 'mode':
+      if (n >= 0 && n < 2) { if (cardsReady()) startRun(Object.keys(MODES)[n]); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); moveCard('#modes .card', k === 'ArrowRight' ? 1 : -1); }
+      else if (k === 'Escape') { e.preventDefault(); closeMode(); }
+      break;
     case 'book': if (['ArrowLeft', 'ArrowRight', 'Escape'].includes(k)) e.preventDefault(); Book.key(k); break;
   }
 });

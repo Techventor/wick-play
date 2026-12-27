@@ -484,7 +484,7 @@ function chooseRelicBox(L) {
 // In the tower: on a sound plank, a bat under one, or a moth beside one; never on the first or the last landing.
 function addUmbraSpawns(L, pool) {
   const shadows = L.spawns.filter(s => !EDEF[s.type].friendly).length;
-  const want = Math.round(shadows * Math.min(UMBRA.countCap, UMBRA.count * umbraOf(G.run)));
+  const want = Math.round(shadows * (Math.min(UMBRA.countCap, UMBRA.count * umbraOf(G.run)) + modeOf(G.run).count[clamp(L.ch, 1, 4) - 1] - 1)); // and in 困难 many more
   const free = (tx, ty) => !L.get(tx, ty) && L.spawns.every(s => Math.abs(s.tx - tx) > 2 || Math.abs(s.ty - ty) > 3);
   let n = 0;
   for (let k = 0; n < want && k < 400; k++) {
@@ -714,7 +714,7 @@ function generateFloor(ch, floor, kind = 'normal') {
   addUmbraSpawns(L, enemyPoolFor(ch, kind === 'elite' ? floor + 1 : floor)); quietToy(L);
   shareWorld(L); devourWorld(L); keepWorld(L);
   if (toy) openToy(L, toy);
-  placeStand(L);
+  placeStand(L); placeDusk(L, ch, floor, kind); // 夜影 (tiers.js)
   if (ch === 1 && floor === 1) L.paintings.push({ x: 5 * T, y: GY * T - 70, w: 48, h: 34, lore: 'gate_01', seen: false });
   if (ch === 3 && floor === 1) L.paintings.push({ x: 5 * T, y: GY * T - 60, w: 40, h: 60, lore: 'lake_01', seen: false, kind: 'mirror' }); // a great mirror on the shore
   return L;
@@ -773,7 +773,7 @@ function generateTower(ch, floor, kind) {
   addUmbraSpawns(L, towerPool(floor)); quietToy(L);
   shareWorld(L); devourWorld(L); keepWorld(L);
   if (toy) openToy(L, toy);
-  placeStand(L);
+  placeStand(L); placeDusk(L, ch, floor, kind);
   return L;
 }
 // one stretch: from the step the wick stands on (cur: tiles a..b of row y) up to the row of the next landing

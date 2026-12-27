@@ -162,6 +162,7 @@ function drawEnemy(e, camX) {
   else { if (e.thinT > 0) ctx.globalAlpha = veil * thinAlpha(e); drawEnemyBody(e, camX); }
   ctx.globalAlpha = 1;
   drawAilments(e, camX);
+  if (e.tier > 2 && !e.hidden && !e.harmless && (e.tier > 3 || e.poiseT > 0 || e.brokenT > 0 || e.hp < e.maxHp)) drawTierBar(e, camX);
   if (e.craft) drawCraft(e, camX);
 }
 const thinAlpha = e => 0.8 + 0.14 * Math.sin(e.thinT * 0.22); // 照虚 (ways.js; its colours are THIN_SKIN in shades.js)
@@ -198,11 +199,16 @@ function drawCraft(e, camX) {
 }
 // the body itself: every kind of shadow in shades.js, the keepers in people.js
 function drawEnemyBody(e, camX) {
-  const x = Math.round(e.x - camX), y = Math.round(e.y), fl = e.flash > 0; if (x < -60 || x > VW + 60 || (e.hidden && e.type !== 'eel')) return;
+  const x = Math.round(e.x - camX), y = Math.round(e.y), fl = e.flash > 0; if (x < -60 || x > VW + 60 || (e.hidden && e.type !== 'eel')) { if (e.hidden && e.art === 'sink' && x > -60 && x < VW + 60) drawSunk(e, camX); return; }
   if (e.slowT > 0 && G.frame % 6 === 0) Particles.list.push({ x: e.x + rnd(0, e.w), y: e.y, vx: 0, vy: -0.4, life: 16, max: 16, color: '#bfe9ff', grav: 0, size: 1 });
-  const big = { kshade: drawKeeperShade, warden: drawWarden, hel: drawHel, myra: drawMyra, wynn: drawWynn, night: drawNight, queen: drawQueen, king: drawKing, snuffer: drawSnuffer, abyss: drawAbyss }[e.type];
+  const big = { kshade: drawKeeperShade, warden: drawWarden, dusk: drawDusk, hel: drawHel, myra: drawMyra, wynn: drawWynn, night: drawNight, queen: drawQueen, king: drawKing, snuffer: drawSnuffer, abyss: drawAbyss }[e.type];
   if (big) { big(e, x, y, fl, camX); return; }
-  const S = shadeStance(e, x, y); if (SHADE_ART[e.type]) SHADE_ART[e.type](e, x, y, S, shadeSkin(e, fl));
+  const S = shadeStance(e, x, y), k = e.bit ? 0.78 : TIERS[e.tier].size; if (!SHADE_ART[e.type]) return;
+  if (e.ghostT > 0) for (let i = 1; i < 3; i++) R(S.cx - e.vx * i * 4 - 5, S.foot - 9 - (e.vy || 0) * i, 10, 7, `rgba(122,98,190,${0.3 - i * 0.1})`); // 躲闪
+  if (e.act === 'go' && (e.art === 'charge' || e.art === 'dive')) { const a0 = ctx.globalAlpha; for (let i = 1; i < 4; i++) { ctx.globalAlpha *= 0.55; R(S.cx - e.vx * i * 3 - 6, S.foot - 10 - (e.fly ? e.vy * i * 3 : 0), 12, 8, '#7a2f3c'); } ctx.globalAlpha = a0; }
+  if (k !== 1) { ctx.save(); ctx.translate(S.cx, S.foot); ctx.scale(k, k); ctx.translate(-S.cx, -S.foot); } // a higher tier is bigger, a scrap of one smaller
+  SHADE_ART[e.type](e, x, y, S, shadeSkin(e, fl)); if (e.tier > 1) { drawHorns(e, S); if (hasArt(e, 'shell') && !(e.stunT > 0)) drawShell(e, S); }
+  if (k !== 1) ctx.restore();
 }
 // the points of light a keeper carries (ways.js LIT), drifting round him; the more of them, the closer they crowd
 function drawLit(e, camX) {

@@ -41,16 +41,16 @@ const WEAPONS = {
     crit: '打在着火的影身上', tells: (p, e) => e.burnN > 0 || G.flames.some(f => !(f.oil && f.life > 84 && f.life <= 95) && aabb(f, e)), // (not in the oil this very blow has just spilled)
     up: ['着火的影倒下时会炸开，把火传给旁边的影。', '抛出去的灯炸开后，再蹦出两盏小的。'],
     moves: {
-      a1: { tap: 1, wind: 5, act: 7, rec: 10, a0: 140, a1: -55, r: 32, th: 8, len: 14, dmg: 0.85, push: 1.1, lift: 0.4, stun: 24, poise: 1.2, step: 0.7, box: [6, 32, 24, 9], snd: 'swoosh', go(p) { spill(p, [16, 27]); } },
+      a1: { tap: 1, wind: 5, act: 7, rec: 10, a0: 140, a1: -55, r: 32, th: 8, len: 14, dmg: 0.85, push: 1.1, lift: 0.4, stun: 24, poise: 1.2, step: 0.7, box: [6, 32, 24, 9], snd: 'swoosh', go(p, a) { if (!a.M.tired) spill(p, [16, 27]); } },
       a2: { tap: 1, wind: 5, act: 12, rec: 12, a0: -120, a1: 240, r: 35, th: 8, len: 17, dmg: 1, push: 2.7, lift: 1.2, stun: 22, poise: 1.6, circle: 36, snd: 'swoosh', go(p) { spill(p, [-25, 25]); } },
-      air: { tap: 1, wind: 4, act: 12, rec: 7, a0: -120, a1: 240, r: 33, th: 8, len: 15, dmg: 0.85, push: 2, lift: 1.4, stun: 18, poise: 1.2, circle: 34, snd: 'swoosh', go(p) { spill(p, [-14, 14]); } },
+      air: { tap: 1, wind: 4, act: 12, rec: 7, a0: -120, a1: 240, r: 33, th: 8, len: 15, dmg: 0.85, push: 2, lift: 1.4, stun: 18, poise: 1.2, circle: 34, snd: 'swoosh', go(p, a) { if (!a.M.tired) spill(p, [-14, 14]); } },
       down: { tap: 1, wind: 3, act: 2, rec: 12, jab: 90, r: 12, snd: 'swoosh', away: 1, go(p) { throwLantern(p, 0, 6.5 * p.gdir); p.vy = -4.9 * p.gdir; p.jumping = false; } },
       hold: { wind: 5, act: 3, rec: 14, a0: -170, a1: -20, r: 26, th: 6, snd: 'swoosh', away: 1, go(p, a) { throwLantern(p, p.face * (2.1 + 1.5 * a.power), -4.1 * p.gdir); } }
     }
   },
   lens: {
     name: '镜片', g: '镜', color: '#cfe8f5', chain: 3,
-    tap: '出手的一瞬间能把子弹弹回去，也能架住扑来的影。第三下把镜片飞出去再收回来。', hold: '聚起一道光，穿透前面的一切（耗 3 火）。', down: '脚下垫一面镜子，再跳一次。',
+    tap: '看准了再出手：第一瞬间能弹回子弹、架住扑来的影（连着乱按架不住）。第三下把镜片飞出去再收回来。', hold: '聚起一道光，穿透前面的一切（耗 3 火）。', down: '脚下垫一面镜子，再跳一次。',
     crit: '架住攻击以后的那一击', tells: p => p.edgeT > 0,
     up: ['架住攻击时，放出三枚光片；弹回去的光能穿透。', '架住攻击时，周围慢下来一会儿；光束散成三道。'],
     moves: {
@@ -67,7 +67,7 @@ const WEAPONS = {
     crit: '敲在拍子上。连着敲准四拍，会响起一口大钟', tells: null,
     up: ['每一声都带着一圈回声。', '第四拍的大钟，把满屏的影都定住。'],
     moves: {
-      a1: { tap: 1, wind: 3, act: 5, rec: 9, jab: -70, r: 10, go(p) { chimeRing(p); } },
+      a1: { tap: 1, wind: 3, act: 5, rec: 9, jab: -70, r: 10, go(p, a) { chimeRing(p, a.M.tired); } },
       down: { tap: 1, wind: 2, act: 5, rec: 8, jab: 90, r: 8, go(p) { chimeRing(p); if (p.chimeUps++ < 2) { p.vy = -4.3 * p.gdir; p.jumping = false; } } },
       hold: { wind: 5, act: 6, rec: 16, jab: -80, r: 13, go(p) { for (const d of [-1, 1]) crestWave(p, d, 1, 170, true); G.shake = Math.max(G.shake, 4); wSound('toll', 0.7); ringNote(0, 0.9); ringNote(2, 0.7); } }
     }
@@ -86,11 +86,11 @@ const WEAPONS = {
   },
   flame: {
     name: '火苗', g: '苗', color: '#ff8a4a', chain: 1,
-    tap: '弹出火星，打得到远处，不耗火；贴近时喷出一口火。', hold: '攒一颗大火球，炸开一片（耗 4 火）。', down: '往脚下喷火，把自己顶上去（耗 1 火）。',
-    crit: '隔得够远时打中', tells: null, // (a spark that has flown far: ownSpark)
+    tap: '弹出火星打得远，可很费气力；贴身喷火，才打得省。', hold: '攒一颗大火球，炸开一片（耗 4 火）。', down: '往脚下喷火，把自己顶上去（耗 1 火）。',
+    crit: '趁影扑来、出招或喘气时打中', tells: (p, e) => !!e.act && e.act !== 'hop',
     up: ['火星会拐弯，追着影走。', '大火球炸开以后，再蹦出六枚火星。'],
     moves: {
-      a1: { tap: 1, wind: 1, act: 4, rec: 9, jab: -8, r: 10, slow: 0.85, dmg: 0.45, push: 2.2, stun: 14, poise: 0.7, box: [2, 21, 11, 8], go(p) { ownSpark(p, p.face, 0); } },
+      a1: { tap: 1, wind: 1, act: 4, rec: 9, jab: -8, r: 10, slow: 0.85, dmg: 0.45, push: 2.2, stun: 14, poise: 0.7, box: [2, 21, 11, 8], go(p, a) { if (!a.M.tired) ownSpark(p, p.face, 0); } },
       down: { tap: 1, wind: 1, act: 5, rec: 8, jab: 90, r: 8, dmg: 0.7, push: 1.4, stun: 16, poise: 0.8, box: [9, 9, -4, 34], go(p) { if (G.run.flame_hp > 6) { G.run.flame_hp -= 1; p.vy = -4.4 * p.gdir; p.jumping = false; } Sfx.play('fire', p.cx); Particles.burst(p.cx, p.y + (p.gdir > 0 ? p.h : 0), 12, flameNow(), 1.8, 20); } },
       hold: { wind: 3, act: 4, rec: 14, jab: -4, r: 11, go(p) { throwComet(p); } }
     }
@@ -139,17 +139,20 @@ const Beat = {
     return 1 - (G.frame % this.own) / this.own;
   }
 };
-const ON_BEAT = 0.105;
+const ON_BEAT = 0.105, PARRY_CALM = 28;
 
 // ---- striking ----
 const canStrike = e => targetable(e) && !(e.harmless && !(e.fuse > 0) && e.state !== 'reel');
 function startMove(p, key, power = 1) {
-  const W = weaponOf(G.run), M = W && W.moves[key]; if (!M) return;
+  const W = weaponOf(G.run); let M = W && W.moves[key]; if (!M) return;
   if (M.tap) aimFace(p);
-  p.atk = { key, M, t: 0, hit: new Set(), tiles: new Set(), dir: p.face, power, pogo: false };
+  const v = vigorStroke(p, W, key, M); if (!v) { p.atkBuf = 0; return; } // 气力 (vigor.js): spent, a tap comes out weak and a big move not at all
+  key = v.key; M = v.M;
+  p.atk = { key, M, t: 0, hit: new Set(), tiles: new Set(), dir: p.face, power, pogo: false, tired: !!M.tired, fresh: p.strokeAgo >= PARRY_CALM && !M.tired };
+  p.strokeAgo = 0;
   p.atkBuf = 0; p.pounding = false;
-  if (key === 'a1' && W.chain === 2 && p.snipT > 0) p.atk.t = 5; // 烛剪, tempered: the cut before ended a shadow, and this one comes at once
-  readyStroke(p, M); if (M.tap) cardVolley(p); // 先手, 轻羽 (gifts.js); 火种
+  if (key === 'a1' && W.chain === 2 && p.snipT > 0 && !M.tired) p.atk.t = 5; // 烛剪, tempered: the cut before ended a shadow, and this one comes at once
+  if (!M.tired) { readyStroke(p, M); if (M.tap) cardVolley(p); } // 先手, 轻羽 (gifts.js); 火种
 }
 // nobody ahead and a shadow close behind: turn to it
 function aimFace(p) {
@@ -164,7 +167,7 @@ function cardVolley(p) {
 }
 // every frame, from Player.update: read J, go on with the blow that is under way
 function updateWeapon(p) {
-  const I = Input, R = G.run, W = weaponOf(R), S = R.stats; tickGifts(p);
+  const I = Input, R = G.run, W = weaponOf(R), S = R.stats; tickGifts(p); tickVigor(p); p.strokeAgo++;
   if (p.chainT > 0 && --p.chainT === 0) p.chain = 0;
   for (const k of ['edgeT', 'snipT', 'hurtT']) if (p[k] > 0) p[k]--;
   if (p.onGround) p.chimeUps = 0;
@@ -185,7 +188,7 @@ function updateWeapon(p) {
     if (n >= GATHER && !busy) { p.chain = 0; startMove(p, 'hold', Math.min(1, (n - GATHER) / 40)); }
   }
   const a = p.atk;
-  if (a && a.t >= a.M.wind + a.M.act + 3 && p.atkBuf > 0 && a.M.tap && !busy) endMove(p); // the next strike of a chain need not wait for the last one to settle
+  if (a && a.t >= a.M.wind + a.M.act + 3 + (a.M.tired ? VIGOR.tired.rec : 0) && p.atkBuf > 0 && a.M.tap && !busy) endMove(p); // the next strike of a chain need not wait for the last one to settle
   if (!p.atk && p.atkBuf > 0 && !busy) {
     if (!p.onGround && I.down.down && W.moves.down) startMove(p, 'down');
     else if (!p.onGround && W.moves.air) startMove(p, 'air');
@@ -196,20 +199,21 @@ function updateWeapon(p) {
 function endMove(p) {
   const a = p.atk; if (!a) return;
   p.atk = null;
-  if (/^a\d/.test(a.key)) { p.chain = +a.key[1] % weaponOf(G.run).chain; p.chainT = CHAIN_WAIT; }
+  if (a.M.tired) p.chain = 0; // the chain starts over
+  else if (/^a\d/.test(a.key)) { p.chain = +a.key[1] % weaponOf(G.run).chain; p.chainT = CHAIN_WAIT; }
 }
 function stepMove(p) {
   const a = p.atk, M = a.M, t0 = a.t, gd = p.gdir || 1, haste = cardHaste(p), act = M.act / haste, n = G.thrown.length; a.t += haste;
   bigNow = a.key === 'hold'; // (the cards that make the gathered blow stronger: 聚光, 重芯)
   if (t0 <= M.wind && a.t > M.wind) { // the blow begins
-    if (M.snd) wSound(M.snd);
+    if (M.snd) wSound(M.snd, M.tired ? 0.45 : 1);
     if (M.step && p.onGround) p.vx += p.face * M.step;
     if (M.a0 != null) G.fx.push({ kind: 'slash', on: p, face: p.face, gd, a0: M.a0 * RAD, a1: M.a1 * RAD, r: M.r * G.run.stats.reach, th: M.th, act, life: act + 8, max: act + 8, glow: true });
     if (M.go) M.go(p, a);
-    strokeGifts(p, a);
+    if (!M.tired) strokeGifts(p, a);
   }
   const on = a.t > M.wind && a.t <= M.wind + M.act + 0.01;
-  if (M.parry && a.t <= M.parry) throwBack(p);
+  if (parrying(p)) throwBack(p);
   if (on) {
     if (M.dive && !p.onGround) { p.vy = M.dive * gd; p.vx *= 0.6; }
     if (M.rush) { p.vx = p.face * M.rush * Math.min(1.5, haste); p.vy = 0; p.dashInv = Math.max(p.dashInv, 4); if (G.frame % 2) p.trail.push({ x: p.x, y: p.y, life: 14 }); }
@@ -230,7 +234,7 @@ function sweep(p, a) {
   const M = a.M, k = G.run.stats.reach, box = M.box ? strikeBox(p, M) : { x: p.cx - M.circle * k, y: p.cy - M.circle * k, w: M.circle * 2 * k, h: M.circle * 2 * k };
   const near = e => !M.circle || Math.hypot(clamp(p.cx, e.x, e.x + e.w) - p.cx, clamp(p.cy, e.y, e.y + e.h) - p.cy) < M.circle * k;
   for (const e of [...G.enemies]) if (!a.hit.has(e) && canStrike(e) && aabb(e, box) && near(e)) { a.hit.add(e); const r = weaponHit(p, e, M); if (r && M.pogo) pogo(p, a); }
-  if (!(M.parry && a.t <= M.parry)) for (const h of G.hazards) if (h.life > 0 && !(h.warn > 0) && SOFT_SHOTS.includes(h.kind) && aabb(h, box)) { // what flies at the wick is cut out of the air
+  if (!parrying(p)) for (const h of G.hazards) if (h.life > 0 && !(h.warn > 0) && SOFT_SHOTS.includes(h.kind) && aabb(h, box)) { // what flies at the wick is cut out of the air
     h.life = 0; Sfx.play('clink', h.x, 0.6); starFx(h.x + h.w / 2, h.y + h.h / 2, false); Particles.burst(h.x, h.y, 5, HAZARD_SPARK[h.kind] || '#6b4fa0', 1.4, 14);
   }
   if (M.pogo && touchingSpike(G.level, { x: p.x, y: p.y, w: p.w, h: p.h + 16 }) && p.vy >= 0) { pogo(p, a); Sfx.play('clink', p.cx, 0.7); }
@@ -259,12 +263,16 @@ function weaponHit(p, e, M, o = {}) {
     e.vx = dir * 4.4; e.vy = -3; starFx(hx, hy, false); wSound('thwack'); return 'hit';
   }
   if (!canStrike(e)) return null;
-  const caught = !g && e.act === 'tell'; // struck as it crouches to leap (heaps.js)
+  const caught = !g && (e.act === 'tell' || e.act === 'wind') && !M.tired; // struck as it crouches to leap (heaps.js), or shows the move it is about to make (tiers.js)
   const crit = e.thinT > 0 ? true : g === 1 ? false : caught || (!g && p.sureT > 0) || (o.crit != null ? o.crit : !!W.tells && !!W.tells(p, e)) || (S.fury > 0 && Math.random() < S.fury);
   const might = cardMight(p, e);
   if (e.type === 'shield' && !M.heavy && !crit && dir === -e.dir && !(e.stunT > 0)) { // the shield holds: only a heavy or a telling blow gets past it
     Sfx.play('clink', e.cx); starFx(hx, hy, false); e.x += G.level.solid(Math.floor((dir > 0 ? e.x + e.w + 2 : e.x - 2) / T), Math.floor((e.y + 4) / T)) ? 0 : dir; if (!o.far) p.vx = -dir * 1.6; return 'block';
   }
+  if (o.far && dir === -e.dir && shellUp(e)) { // 硬壳: thrown at it from the front, only something heavy gets through
+    if (M.heavy) crackShell(e); else { Sfx.play('clink', e.cx); starFx(hx, hy, false); return 'block'; }
+  }
+  if (!g && e.boss && e.guard) vigorHit(p, o, crit || !!M.heavy, false); // (气力, vigor.js)
   if (e.boss && e.guard) { if (!g) countHit(p); guardHit(e, (M.poise || 1) * (crit ? 1.6 : 1) * Math.min(2, might / S.might)); starFx(hx, hy, false); if (!o.quiet) G.freeze = Math.max(G.freeze, 2); return 'guard'; }
   if (e.boss && e.type === 'myra' && e.state !== 'rest' && !(e.brokenT > 0)) guardHit(e, (M.poise || 1) * 0.6); // 缪拉 in the air has no guard, but enough blows bring her down
   let base = M.dmg * W_LV[wlvOf(R) - 1] * might * (crit ? S.critMult : 1) * (e.brokenT > 0 ? 1.25 : 1); const dead0 = e.dead;
@@ -275,8 +283,12 @@ function weaponHit(p, e, M, o = {}) {
   damageEnemy(e, base, 'weapon');
   if (!e.dead && !e.boss) {
     const cut = g === 1 ? 0 : W === WEAPONS.shears ? (S.exec ? 0.5 : 0.3) : S.exec; // 烛剪, and 断芯 for all of them
-    if (cut && !(e.fuse > 0) && e.hp <= e.maxHp * cut && !e.fixed) { e.clean = true; e.severed = true; damageEnemy(e, 99, 'weapon'); } // nearly gone: one cut ends it
-    else e.knock(dir * (M.push || 0) * (crit ? 1.25 : 1), -(M.lift || 0), Math.max(M.stun || 0, caught ? 36 : 0), !!M.heavy || crit);
+    if (cut && !(e.fuse > 0) && e.hp <= e.maxHp * cut * TIERS[e.tier].cut && !e.fixed) { e.clean = true; e.severed = true; damageEnemy(e, 99, 'weapon'); } // nearly gone: one cut ends it
+    else {
+      grind(e, (M.poise || (M.heavy ? 1.5 : 0.6)) * (crit ? 1.6 : 1) * (o.far ? 0.6 : 1));
+      const off = o.far && !M.heavy && !g && Math.abs(e.cx - p.cx) > GOAD.far, weak = off ? GOAD.move : 1; if (off) goad(e); // thrown at from afar, it is hardly moved, and comes running
+      if (!M.tired) e.knock(dir * (M.push || 0) * (crit ? 1.25 : 1) * weak, -(M.lift || 0) * weak, Math.max(M.stun || 0, caught ? 36 : 0) * weak, strongBlow(e, M, crit, caught, o.far));
+    }
   }
   if (!p.onGround && !o.far && !M.pogo && !M.rush && p.vy * p.gdir > 0) p.vy = 0.4 * p.gdir; // a blow that lands holds the wick up for a moment
   starFx(hx, hy, crit || !!M.heavy);
@@ -288,6 +300,7 @@ function weaponHit(p, e, M, o = {}) {
   wSound(M.heavy ? 'smash' : 'thwack', o.quiet ? 0.5 : 0.9); if (crit) wSound('tell', 0.7);
   strikeGifts(p, e, base, crit, M, { x: hx, y: hy });
   if (e.dead && !dead0) severGifts(p, e);
+  if (!g) vigorHit(p, o, crit || !!M.heavy, e.dead && !dead0 && e.type !== 'heap');
   return crit ? 'crit' : 'hit';
 }
 // 烛剪, tempered: a shadow cut off
@@ -295,7 +308,7 @@ function severGifts(p, e) {
   const R = G.run; if (e.severed || R.weapon === 'shears') G.fx.push({ kind: 'cut', x: e.cx, y: e.y + e.h / 2, a: rnd(-0.5, 0.5), len: 26 + e.w, life: 14, max: 14, glow: true });
   if (R.weapon !== 'shears') { if (e.severed) { wSound('snip', 0.7); cry('exec', e.cx, e.y - 10); } return; }
   if (wlvOf(R) > 1) { p.snipT = 70; if (R.flame_hp < R.flame_max) { R.flame_hp = Math.min(R.flame_max, R.flame_hp + 2); floatText(p.cx, p.y - 8, '+2', '#d9ff8a'); } }
-  if (wlvOf(R) > 2) for (const o of [...G.enemies]) if (o !== e && canStrike(o) && !o.boss && !o.fixed && !(o.fuse > 0) && o.hp <= o.maxHp * 0.5 && dist2(o, e) < 62 * 62) {
+  if (wlvOf(R) > 2) for (const o of [...G.enemies]) if (o !== e && canStrike(o) && !o.boss && !o.fixed && !(o.fuse > 0) && o.hp <= o.maxHp * 0.5 * TIERS[o.tier].cut && dist2(o, e) < 62 * 62) {
     G.fx.push({ kind: 'cut', x: o.cx, y: o.y + o.h / 2, a: rnd(-0.6, 0.6), len: 30, life: 14, max: 14, glow: true }); o.clean = true; damageEnemy(o, 99, 'weapon');
   }
 }
@@ -313,7 +326,7 @@ function chill(e, n) {
   }
   if (e.frozenT > 0) return;
   e.cold = (e.cold || 0) + n; e.slowT = Math.max(e.slowT, 90);
-  if (e.cold >= FREEZE.at) { e.cold = 0; e.frozenT = FREEZE.time; e.stunT = FREEZE.time; e.kx = 0; e.ky = 0; Sfx.play('landIce', e.cx); Particles.burst(e.cx, e.y + e.h / 2, 10, '#cfe6ff', 1.4, 20); }
+  if (e.cold >= FREEZE.at) { e.cold = 0; e.frozenT = Math.round(FREEZE.time * (e.tier > 2 ? 0.5 : 1)); e.stunT = e.frozenT; e.kx = 0; e.ky = 0; Sfx.play('landIce', e.cx); Particles.burst(e.cx, e.y + e.h / 2, 10, '#cfe6ff', 1.4, 20); }
 }
 
 // ---- the guard of a keeper ----
@@ -328,14 +341,18 @@ function breakGuard(e) {
   G.freeze = 11; G.shake = 11; Sfx.play('shatter', e.cx); Sfx.play('boom', e.cx, 0.8); wSound('tell');
   ring(e.cx, e.y + e.h / 2, 46, '#ffd75e'); ring(e.cx, e.y + e.h / 2, 26, '#ffffff'); Particles.burst(e.cx, e.y + e.h / 2, 34, '#ffd75e', 3.4, 34);
   floatText(e.cx, e.y - 10, '破势', '#ffd75e');
+  vigorUp(G.player, VIGOR.gain.broke);
 }
 
 // ---- parrying (镜片) ----
-const parrying = p => !!(p.atk && p.atk.M.parry && p.atk.t <= p.atk.M.parry);
+// Only a strike made on purpose parries: the first after PARRY_CALM frames without one (mashing J throws nothing back). A parry that
+// lands readies the glass for the next one at once.
+const parrying = p => !!(p.atk && p.atk.M.parry && p.atk.fresh && p.atk.t <= p.atk.M.parry);
 // a blow that arrives in the first moments of a strike is thrown back (Player.hurt asks first)
 function parry(p) {
-  if (!parrying(p)) return false;
+  if (!parrying(p)) return false; p.strokeAgo = PARRY_CALM;
   const lv = wlvOf(G.run), box = { x: p.face > 0 ? p.cx - 8 : p.cx - 44, y: p.y - 26, w: 52, h: p.h + 40 };
+  vigorUp(p, VIGOR.gain.parry);
   p.inv = Math.max(p.inv, 26); p.edgeT = 110; p.atk.parried = true; G.freeze = 7; G.shake = Math.max(G.shake, 4); wSound('ward');
   ring(p.cx + p.face * 10, p.cy, 30, '#ffffff'); starFx(p.cx + p.face * 14, p.cy - 2, true, 0); floatText(p.cx, p.y - 12, '架住', WEAPONS.lens.color);
   for (const e of [...G.enemies]) if (canStrike(e) && aabb(e, box)) { if (e.boss) guardHit(e, 3); else e.knock((Math.sign(e.cx - p.cx) || p.face) * 2.6, -1.6, 52, true); }
@@ -377,7 +394,7 @@ function breakLantern(o) {
   G.shake = Math.max(G.shake, o.small ? 4 : 7); Sfx.play('boom', o.x, o.small ? 0.6 : 1); ring(o.x, o.y, r, '#ff8a3d'); ring(o.x, o.y, r * 0.6, '#ffe2a0');
   Particles.burst(o.x, o.y, o.small ? 14 : 30, '#ffb347', 3.2, 30);
   for (const e of [...G.enemies]) if (canStrike(e) && Math.hypot(clamp(o.x, e.x, e.x + e.w) - o.x, clamp(o.y, e.y, e.y + e.h) - o.y) < r)
-    weaponHit(p, e, { dmg: o.small ? 1 : 1.9, push: 3.6, lift: 2.6, stun: 34, poise: o.small ? 1.5 : 3, heavy: 1 }, { dir: Math.sign(e.cx - o.x) || 1, x: o.x, y: o.y, quiet: o.small });
+    weaponHit(p, e, { dmg: o.small ? 1 : 1.9, push: 3.6, lift: 2.6, stun: 34, poise: o.small ? 1.5 : 3, heavy: 1 }, { dir: Math.sign(e.cx - o.x) || 1, x: o.x, y: o.y, quiet: o.small, thrown: true });
   for (let i = o.small ? -1 : -2; i <= (o.small ? 1 : 2); i++) G.flames.push({ x: o.x + i * 9 - 5, y: o.y - 8, w: 10, h: 10, vy: 2.4, life: o.small ? 100 : 170, oil: true });
   if (!o.small && wlvOf(G.run) > 2) for (const d of [-1, 1]) G.thrown.push({ kind: 'lantern', x: o.x, y: o.y - 6, vx: d * 1.9, vy: -3.6, t: 0, spin: 0, small: true });
 }
@@ -409,24 +426,25 @@ function lensBeam(p, a) { // a ray to the first wall, three of them once it is t
 }
 // 风铃: a ring of sound. On the beat it is wider and tells; the four notes in a row are the ones every tune here grows from
 const ringNote = (i, v) => { const m = Music.motif(); Music.solo('glass', m[i % 4] + 12, v, 1.6); Music.solo('kal', m[i % 4], v * 0.7, 1.2); };
-function chimeRing(p) {
-  const on = Beat.near() < ON_BEAT, lv = wlvOf(G.run); p.beats = on ? (p.beats || 0) + 1 : 0; p.beatT = 30;
-  const toll = p.beats === 4, k = G.run.stats.reach, R1 = (toll ? 130 : on ? 56 : 38) * k;
-  G.thrown.push({ kind: 'sound', x: p.cx, y: p.cy, r: 8, R: R1, v: toll ? 7 : on ? 5 : 4.2, dmg: toll ? 2.2 : on ? 0.62 : 0.55, push: toll ? 4.4 : on ? 2.6 : 1.7, stun: toll ? 60 : 24, crit: on, heavy: toll, hit: new Set(), t: 0 });
-  if (lv > 1) G.thrown.push({ kind: 'sound', x: p.cx, y: p.cy, r: 4, R: R1 * 0.75, v: 3.6, dmg: 0.4, push: 1.4, stun: 16, crit: false, hit: new Set(), t: -14 });
+function chimeRing(p, tired) { // tired (vigor.js): small and weak, and it neither counts for the beat nor echoes
+  const on = !tired && Beat.near() < ON_BEAT, lv = wlvOf(G.run); if (!tired) p.beats = on ? (p.beats || 0) + 1 : 0; p.beatT = 30;
+  const toll = on && p.beats === 4, k = G.run.stats.reach, R1 = (toll ? 130 : on ? 56 : 38) * k * (tired ? 0.6 : 1);
+  if (on) vigorUp(p, vigorCost(p, p.atk.key) / 2); // on the beat it costs half
+  G.thrown.push({ kind: 'sound', x: p.cx, y: p.cy, r: 8, R: R1, v: toll ? 7 : on ? 5 : 4.2, dmg: (toll ? 2.2 : on ? 0.62 : 0.55) * (tired ? VIGOR.tired.dmg : 1), push: tired ? 0 : toll ? 4.4 : on ? 2.6 : 1.7, stun: tired ? 0 : toll ? 60 : 24, crit: on, heavy: toll, hit: new Set(), t: 0, tired });
+  if (lv > 1 && !tired) G.thrown.push({ kind: 'sound', x: p.cx, y: p.cy, r: 4, R: R1 * 0.75, v: 3.6, dmg: 0.4, push: 1.4, stun: 16, crit: false, hit: new Set(), t: -14 });
   if (!p.onGround && p.vy * p.gdir > 0) p.vy *= 0.3; // it hangs on the sound for a moment
-  ringNote(on ? p.beats - 1 : 0, on ? 1 : 0.55);
+  ringNote(on ? p.beats - 1 : 0, on ? 1 : tired ? 0.3 : 0.55);
   if (on) floatText(p.cx, p.y - 12, toll ? '和鸣' : '♪' + p.beats, WEAPONS.chime.color);
   if (toll) {
     p.beats = 0; G.shake = 8; wSound('toll'); G.freeze = 4;
-    if (lv > 2) for (const e of G.enemies) if (canStrike(e) && !e.boss && !e.fixed && e.x > G.camX - 20 && e.x < G.camX + VW + 20) { e.stunT = Math.max(e.stunT || 0, 90); e.kx = e.ky = 0; }
+    if (lv > 2) for (const e of G.enemies) if (canStrike(e) && !e.boss && !e.fixed && e.x > G.camX - 20 && e.x < G.camX + VW + 20) { daze(e, 90); e.kx = e.ky = 0; }
   }
 }
 // a wave along the ground: 灯钩's third blow, 风铃's long note
 function crestWave(p, dir, dmg, far, sound) {
   G.thrown.push({ kind: 'crest', x: p.cx + dir * 14, y: p.y + p.h, dir, v: sound ? 4.4 : 4.8, far, went: 0, dmg, sound: !!sound, hit: new Set(), t: 0 });
 }
-function ownSpark(p, dir, vy) { // 火苗: a spark of its own costs nothing; far out it tells
+function ownSpark(p, dir, vy) { // 火苗: a spark of its own costs no flame, but its tap costs much 气力; it reaches far, and tells only while the shadow is at something
   const s = fireBall(p.cx + dir * 9, p.cy - 5, dir, vy, { life: 34, own: true, dmg: 0.62, bounce: false, boomer: false, chase: wlvOf(G.run) > 1 });
   if (s) { s.w = s.h = 5; s.pierce = false; }
   Sfx.play('fire', p.cx, 0.7);
@@ -452,7 +470,7 @@ const THROWN = {
         }
         const e = G.enemies.find(q => canStrike(q) && !o.got.includes(q) && aabb(q, { x: o.x - 6, y: o.y - 6, w: 12, h: 12 }));
         if (!e) continue;
-        const light = !e.boss && MASS[e.type] !== 0 && (MASS[e.type] || 1) < 1.7;
+        const light = !e.boss && MASS[e.type] !== 0 && (MASS[e.type] || 1) < 1.7 && e.tier < 3; // (a 深影 it cannot drag: the wick goes to it)
         const r = weaponHit(p, e, { dmg: 0.5, push: 0, stun: 46, poise: 1.4 }, { dir: p.face, x: o.x, y: o.y, far: true });
         if (e.dead || (e.type === 'shield' && r === 'block')) return reel();
         if (!light) { o.state = 'zip'; o.t = 0; o.e = e; p.zip = { x: e.cx - Math.sign(e.cx - p.cx) * (e.w / 2 + 12), y: e.y + e.h / 2, t: 0 }; Sfx.play('dash', p.cx, 0.7); return; }
@@ -495,7 +513,7 @@ const THROWN = {
     if (o.t < 0) { o.x = p.cx; o.y = p.cy; return; }
     o.r += o.v;
     for (const e of [...G.enemies]) if (!o.hit.has(e) && canStrike(e) && Math.hypot(clamp(o.x, e.x, e.x + e.w) - o.x, clamp(o.y, e.y, e.y + e.h) - o.y) < o.r) {
-      o.hit.add(e); weaponHit(p, e, { dmg: o.dmg, push: o.push, lift: 1, stun: o.stun, poise: o.crit ? 1.4 : 0.9, heavy: o.heavy }, { dir: Math.sign(e.cx - o.x) || 1, crit: o.crit, x: o.x, y: o.y, quiet: o.t > 3 && !o.heavy, far: true });
+      o.hit.add(e); weaponHit(p, e, { dmg: o.dmg, push: o.push, lift: 1, stun: o.stun, poise: (o.crit ? 1.4 : 0.9) * (o.tired ? VIGOR.tired.dmg : 1), heavy: o.heavy, tired: o.tired }, { dir: Math.sign(e.cx - o.x) || 1, crit: o.crit, x: o.x, y: o.y, quiet: o.t > 3 && !o.heavy, far: true });
     }
     for (const h of G.hazards) if (o.crit && h.life > 0 && !(h.warn > 0) && SOFT_SHOTS.includes(h.kind) && Math.hypot(h.x - o.x, h.y - o.y) < o.r) { h.life = 0; Particles.burst(h.x, h.y, 5, WEAPONS.chime.color, 1.3, 14); }
     if (o.r >= o.R) o.gone = true;

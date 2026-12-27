@@ -15,8 +15,8 @@ const HEAP = {
   forget: 460,               // px: the wick has gone on, and there is nothing to give back
   // awake, they have seen the wick and come for it (Enemy.stalk): walkers `haste` times as fast as usual, and within `near` px
   // they crouch for `tell` frames (their eyes flare up: a blow now always tells), leap, and stand winded for `pant`; never more
-  // than `atOnce` of them, so that the leaps can be told apart. Hoppers hop every `hop` frames, moths see `sight` px far.
-  haste: 1.35, near: 78, tell: 28, up: 3.2, over: 2.2, pant: 52, atOnce: 2, hop: 44, sight: 400
+  // than the mode's `atOnce` of them (state.js MODES), so that the leaps can be told apart. Hoppers hop every `hop` frames, moths see `sight` px far.
+  haste: 1.35, near: 78, tell: 28, up: 3.2, over: 2.2, pant: 52, hop: 44, sight: 400
 };
 // who huddles with whom, dealt round until the heap is full. Only kinds that live on the floor (level.js enemyPoolFor, towerPool)
 const HEAPS = [
@@ -25,10 +25,10 @@ const HEAPS = [
 ];
 // a road without one: no time for it (影潮, the treasure room), and the arenas
 const heapsOn = kind => (kind === 'treasure' || kind === 'tide' ? 0 : kind === 'elite' ? 2 : 1);
-const heapSize = (ch, floor) => Math.min(HEAP.most, 3 + (ch > 1 ? 1 : 0) + (ch > 2 ? 1 : 0) + (floor >= FLOORS ? 1 : 0) + Math.floor(umbraOf(G.run) / 6));
+const heapSize = (ch, floor) => { const more = modeOf(G.run).heap; return Math.min(HEAP.most + more, 3 + more + (ch > 1 ? 1 : 0) + (ch > 2 ? 1 : 0) + (floor >= FLOORS ? 1 : 0) + Math.floor(umbraOf(G.run) / 6)); };
 function newHeap(ch, floor, pool) {
   const of = pick(HEAPS.filter(h => h.every(t => pool.includes(t) || t === 'blob'))), n = heapSize(ch, floor);
-  return { kinds: Array.from({ length: n }, (_, i) => of[i % of.length]) };
+  return { kinds: Array.from({ length: n }, (_, i) => of[i % of.length]), tiers: Array.from({ length: n }, (_, i) => (i % 2 ? 1 : Math.min(i ? 2 : 3, tierRoll(diffOf(ch, floor))))) }; // (at most half of them are 浓影, and one a 深影)
 }
 // on the ground: a stretch of its own, open and flat, with a plank to jump from at either end
 function heapChunk(L, x, pool, elite) {
@@ -53,11 +53,12 @@ function heapSleeps(e, p) {
   else if (e.st > HEAP.stir) burstHeap(e, false);
 }
 // they all come out: caught, somebody struck them in their sleep
+const heapTier = (e, i) => Math.max((e.tiers && e.tiers[i]) || 1, e.lead && i === 0 ? 2 : 1); // (on the way of the elites one of them always is)
 function burstHeap(e, caught) {
   if (e.dead) return; e.dead = true;
   const p = G.player, n = e.kinds.length, foot = e.y + e.h;
   const list = e.kinds.map((type, i) => {
-    const D = EDEF[type], k = n > 1 ? i / (n - 1) * 2 - 1 : 0, q = new Enemy(type, e.cx + k * 10 - D.w / 2, foot, runDiff(), { phase: i * 40, elite: !!e.lead && i === 0 && !D.noElite });
+    const D = EDEF[type], k = n > 1 ? i / (n - 1) * 2 - 1 : 0, q = new Enemy(type, e.cx + k * 10 - D.w / 2, foot, runDiff(), { phase: i * 40, tier: heapTier(e, i) });
     q.roused = true; q.dir = p.cx < e.cx ? -1 : 1; q.stunT = caught ? HEAP.caught + i * 6 : HEAP.daze + i * 3; q.kx = k * 3.2 + rnd(-0.4, 0.4); q.t = i * 17;
     if (D.fly) { q.y = foot - 26 - (i % 2) * 14; q.baseY = foot - 54 - (i % 2) * 16; q.ky = -rnd(1.6, 2.6); if (type === 'bat') q.state = 'fly'; }
     else { q.vy = -rnd(3.2, 4.8); q.onGround = false; }
@@ -71,18 +72,10 @@ function burstHeap(e, caught) {
 function updateHeaps(p) {
   for (const h of G.heaps) {
     const left = h.list.filter(e => !e.dead && e.y < h.foot + 180); // (one that leapt off a landing is gone too)
-    if (left.length) { const e = left[0]; h.x = e.cx; h.y = e.y + e.h / 2; if (left.every(o => Math.hypot(o.cx - p.cx, o.y - p.y) > HEAP.forget)) h.over = true; heapLeaps(left, p); continue; }
+    if (left.length) { const e = left[0]; h.x = e.cx; h.y = e.y + e.h / 2; if (left.every(o => Math.hypot(o.cx - p.cx, o.y - p.y) > HEAP.forget)) h.over = true; continue; }
     h.over = true; heapGone(h, p);
   }
   if (G.heaps.length) G.heaps = G.heaps.filter(h => !h.over);
-}
-function heapLeaps(list, p) { // what is heard and said of their leaps
-  const R = G.run;
-  for (const e of list) if (e.act !== e.acted) {
-    e.acted = e.act;
-    if (e.act === 'tell') Particles.burst(e.cx + e.dir * 3, e.y + 3, 5, '#ffb347', 1.1, 16); else if (e.act === 'leap') Sfx.play('dash', e.cx, 0.35);
-  }
-  if (!R.leapTold && list.some(e => e.act === 'tell')) { R.leapTold = true; whisper(fmt(STORY.heaps.leap), { follow: p, kind: 'umbra', life: 200 }); }
 }
 // the last of them is out
 function heapGone(h, p) {
@@ -102,10 +95,10 @@ function drawHeap(e, x, y, skin) {
   const shake = stir ? Math.round(Math.sin(e.st * 1.7) * (0.6 + stir * 1.4)) : 0;
   heapSeats(n).forEach((s, i) => {
     const type = e.kinds[i], D = EDEF[type], up = stir > (i + 1) / (n + 1), breath = Math.sin(e.t * 0.045 + i * 1.3);
-    const q = { type, w: D.w, h: D.h, t: up ? e.t : 60 + i * 7, x: i * 31, y: 0, vx: 0, vy: 0, dir: i % 2 ? -1 : 1, onGround: true, stunT: up ? 0 : 1, frozenT: 0, state: type === 'bat' ? 'fly' : 'idle', fuse: 0, elite: !!e.lead && i === 0 };
+    const q = { type, w: D.w, h: D.h, t: up ? e.t : 60 + i * 7, x: i * 31, y: 0, vx: 0, vy: 0, dir: i % 2 ? -1 : 1, onGround: true, stunT: up ? 0 : 1, frozenT: 0, state: type === 'bat' ? 'fly' : 'idle', fuse: 0, tier: heapTier(e, i) };
     const qx = Math.round(mid + s.dx + shake * (i % 2 ? -1 : 1) - D.w / 2), qy = Math.round(foot - D.h - s.row * 8 - (up ? stir * 2 : 0)), S = shadeStance(q, qx, qy);
     S.sy *= 1 + breath * 0.05 + stir * 0.05; S.sx *= 1 - breath * 0.03;
-    SHADE_ART[type](q, qx, qy, S, skin || (q.elite ? shadeSkin(q, false) : null));
+    SHADE_ART[type](q, qx, qy, S, skin || shadeSkin(q, false)); if (q.tier > 1) drawHorns(q, S);
   });
   if (!stir) for (let i = 0; i < 2; i++) { // z z
     const k = (e.t * 0.009 + i * 0.5) % 1, zx = Math.round(mid + 9 + k * 8 + Math.sin(k * 7) * 2), zy = Math.round(foot - 22 - k * 15), a = ctx.globalAlpha, c = '#b9a8e8';

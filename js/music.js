@@ -107,17 +107,17 @@ const Music = {
   kit: new Map(), scores: {}, places: {}, room: null, queue: null,
   get out() { return this.deck && this.deck.out; },
   get name() { return this.deck && this.deck.name; },
-  low() { const R = G.run; return !!R && !['title', 'save', 'shop'].includes(G.state) && R.flame_hp < R.flame_max * 0.25; },
+  low() { const R = G.run; return !!R && !['title', 'save', 'mode', 'shop'].includes(G.state) && R.flame_hp < R.flame_max * 0.25; },
   // which keepers play along right now
   layers() {
     const R = G.run;
-    if (!R || G.state === 'title' || G.state === 'save' || this.low()) return [];
+    if (!R || G.state === 'title' || G.state === 'save' || G.state === 'mode' || this.low()) return [];
     return R.companions.filter(k => MUSIC_TRACKS[k]);
   },
   // which tune belongs here
   song() {
     const R = G.run, st = G.state, L = G.level;
-    if (!R || st === 'title' || st === 'save' || (st === 'book' && this.name === 'title')) return 'title';
+    if (!R || st === 'title' || st === 'save' || st === 'mode' || (st === 'book' && this.name === 'title')) return 'title';
     if (G.fin || st === 'ending') return 'epilogue';
     if (st === 'shop') return 'shop';
     if (st === 'choice') return 'vigil';
@@ -192,7 +192,7 @@ const Music = {
     if (up != null) { g.pad *= clamp(up * 3 - 0.3, 0, 1); g.harp *= 0.6 + 0.4 * up; g.bass *= 0.7 + 0.3 * up; g.beat = Math.max(g.beat, clamp((up - 0.55) * 2, 0, 0.7)); }
     if (R && R.kind === 'night' && play && !S.fight) { g.drum = 0; g.harp *= 0.6; g.lead *= 0.85; } // 无月之夜
     if (R && R.route === 'devour') { g.harp *= 0.75; g.bass *= 1.15; } // 吞火: hollow, and heavier
-    if (!play && !['title', 'save', 'shop', 'ending'].includes(G.state)) { g.beat = 0; g.drum *= 0.5; }
+    if (!play && !['title', 'save', 'mode', 'shop', 'ending'].includes(G.state)) { g.beat = 0; g.drum *= 0.5; }
     if ((d.name === 'forest' || d.name === 'myra') && G.rain) g.drops = 0.25 + 0.75 * G.rain.k;
     if (this.layers().length) g.mates = 1;
     if (G.tide && G.player) g.pulse = clamp((300 - tideGap(G.tide, G.player)) / 200, 0.2, 1); // the closer it is, the louder its heart

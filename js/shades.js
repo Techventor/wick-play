@@ -286,17 +286,21 @@ const ICE_SKIN = { key: 'ice', of: (ch, col) => (ch === 'v' ? '#e6fbff' : mixHex
 const GOLD_SKINS = ['#c98f2a', '#f2b93b', '#ffe08a'].map((c, i) => ({ key: 'gold' + i, of: (ch, col) => (ch === 'v' || ch === 'o' ? c : '34'.includes(ch) ? mixHex(col, '#a8702a', ch === '4' ? 0.42 : 0.18) : col) }));
 // 照虚: the light is inside it now, and shows through like a flame through paper; as it gathers itself again the dark comes back in blinks
 const THIN_SKIN = { key: 'thin', of: (ch, col) => (ch === 'v' || ch === 'o' ? '#d9ff8a' : mixHex(col, ch === '4' ? '#f4ffc8' : '#b9e06a', ({ 4: 0.72, 3: 0.55, 2: 0.4 })[ch] || 0.45)) };
+// the tiers (tiers.js): a 浓影's line is amber, a 深影's blood red; 霸体 flickers bright
+const BLOOD_SKINS = ['#b3263a', '#e0405a', '#ff8f9c'].map((c, i) => ({ key: 'blood' + i, of: (ch, col) => (ch === 'v' || ch === 'o' ? c : '34'.includes(ch) ? mixHex(col, '#8a1f3a', ch === '4' ? 0.5 : 0.28) : col) }));
+const ARMOUR_SKIN = { key: 'armour', of: (ch, col) => (ch === 'v' || ch === 'o' ? '#fff6d8' : mixHex(col, '#ffd98a', ch === '4' ? 0.5 : 0.22)) };
+const tierSkin = e => (e.armT > 0 && (G.frame >> 2) % 2 ? ARMOUR_SKIN : (e.tier > 2 ? BLOOD_SKINS : GOLD_SKINS)[[0, 1, 2, 1][(G.frame >> 3) % 4]]);
 const thinShows = e => e.thinT > 0 && (e.thinT > 60 || (e.thinT >> 2) % 2 === 0);
-const shadeSkin = (e, fl) => (fl ? FLASH_SKIN : e.frozenT > 0 ? ICE_SKIN : thinShows(e) ? THIN_SKIN : e.veiled ? VEIL_SKIN : e.elite && !e.boss ? GOLD_SKINS[[0, 1, 2, 1][(G.frame >> 3) % 4]] : null);
+const shadeSkin = (e, fl) => (fl ? FLASH_SKIN : e.frozenT > 0 ? ICE_SKIN : thinShows(e) ? THIN_SKIN : e.veiled ? VEIL_SKIN : e.tier > 1 && !e.boss ? tierSkin(e) : null);
 // how it stands: x, y (its box, on the screen) → the middle of its feet, and how far its movement stretches it
 function shadeStance(e, x, y) {
-  const s = e.squish || 0, air = !e.onGround && !e.fly, vy = clamp(e.vy || 0, -5, 5), low = e.act === 'tell' ? 0.28 : e.act === 'pant' ? 0.1 + Math.sin(e.t * 0.35) * 0.06 : 0; // crouching to leap; winded
+  const s = e.squish || 0, air = !e.onGround && !e.fly, vy = clamp(e.vy || 0, -5, 5), low = e.act === 'tell' || e.act === 'wind' ? 0.28 : e.act === 'pant' ? 0.1 + Math.sin(e.t * 0.35) * 0.06 : 0; // crouching to leap; winded
   return { cx: x + e.w / 2, foot: y + e.h + 1, sx: 1 - (air ? Math.abs(vy) * 0.03 : 0) + low * 0.7, sy: 1 + (air ? Math.abs(vy) * 0.04 : 0) - s * 0.03 - low, flip: e.dir < 0, face: e.dir < 0 ? -1 : 1, dazed: e.stunT > 0 || e.frozenT > 0 };
 }
 function shadeEyes(e, kind, x, y, col) { // they blink; struck silly, they cross
   const S = e.stunT > 0 && !(e.frozenT > 0) ? 'se-slit' : (e.t + Math.floor(e.x)) % 150 < 6 && !(e.frozenT > 0) ? 'se-slit' : kind;
-  if (e.act === 'tell') { SPR.draw(ctx, 'se-mean', x, y, { flip: e.dir < 0, skin: (e.t >> 2) % 2 ? '#ffb347' : '#fff6d8' }); return; } // about to leap: they flare up
-  SPR.draw(ctx, S, x, y, { flip: e.dir < 0, skin: e.frozenT > 0 ? '#ffffff' : col || null });
+  if (e.act === 'tell' || e.act === 'wind') { SPR.draw(ctx, 'se-mean', x, y, { flip: e.dir < 0, skin: (e.t >> 2) % 2 ? (e.art ? ARTS[e.art].eyes : '#ffb347') : '#fff6d8' }); return; } // about to leap, or to do something else (tiers.js ARTS): they flare up
+  SPR.draw(ctx, S, x, y, { flip: e.dir < 0, skin: e.frozenT > 0 ? '#ffffff' : col || (raging(e) ? '#ff5a3c' : e.tier > 2 ? '#ff9aa4' : e.tier > 1 ? '#ffd98a' : null) });
 }
 // smoke coming off the top of a shadow
 function shadeSmoke(e, x, y, w, n, c = '#3a2c62') { for (let i = 0; i < n; i++) { const k = (e.t * 0.025 + i / n + (e.x * 0.01 % 1)) % 1, a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * (1 - k) * 0.8; const s = k < 0.5 ? 2 : 1; R(x - w / 2 + ((i * 0.618) % 1) * w + Math.sin(e.t * 0.06 + i * 2) * 1.5 * k, y - k * 9, s, s, c); ctx.globalAlpha = a0; } }
@@ -341,7 +345,7 @@ const SHADE_ART = {
     SPR.draw(ctx, 'jelly', S.cx, y + 11, { sx: 1 + b + sq * 0.18, sy: 1 - b - sq * 0.35 }); R(S.cx - 3, y + 5 + sq * 2, 1, 2, '#14494e'); R(S.cx + 2, y + 5 + sq * 2, 1, 2, '#14494e'); ctx.globalAlpha = 1;
   },
   eel(e, x, y, S, skin) { // 蜡鳗: up out of the wax, and down again
-    const c = (e.t + e.phase) % 170; if (c >= 90 && c < 120) for (let i = 0; i < 4; i++) { const k = (e.t * 0.05 + i * 0.25) % 1; R(x - 1 + i * 4, e.groundY - 1 - Math.sin(k * 3.1) * 5, 2, 2, G.biome.dirt2); } // the ground boils first
+    const c = eelAt(e); if (c >= 90 && c < 120) for (let i = 0; i < 4; i++) { const k = (e.t * 0.05 + i * 0.25) % 1; R(x - 1 + i * 4, e.groundY - 1 - Math.sin(k * 3.1) * 5, 2, 2, G.biome.dirt2); } // the ground boils first
     if (e.hidden) return; const hh = e.groundY - y; ctx.save(); ctx.beginPath(); ctx.rect(x - 14, y - 8, e.w + 28, hh + 8); ctx.clip(); SPR.draw(ctx, 'sh-eel', S.cx - S.face, y - 1, { flip: S.flip, skin }); ctx.restore(); SPR.draw(ctx, 'se-mean', S.cx + S.face, y + 3, { flip: S.flip, skin: '#ff8a5a' });
   },
   heap(e, x, y, S, skin) { drawHeap(e, x, y, skin); }, // 影堆 (heaps.js)
@@ -355,6 +359,45 @@ const SHADE_ART = {
     ctx.globalAlpha = 1;
   }
 };
+// ---- what marks the higher tiers ----
+// a pair of horns on a 浓影, a crown of them on a 深影: [how far ahead of the middle, how far over its feet, how wide apart]
+SPR.add('horn', ['.v', 'v3', '43', '43'], { ax: 1, ay: 4, ink: SHADE_INK });
+SPR.add('horn-long', ['..v', '.v3', '.43', '443', '443'], { ax: 1.5, ay: 5, ink: SHADE_INK });
+const HORNS = { blob: [0, 11, 4], hopper: [0, 9, 3], spiker: [5, 7, 2], moth: [0, 8, 2], bat: [0, 8, 2], bomber: [-2, 10, 3], shield: [0, 13, 3], caster: [0, 15, 3], turret: [-3, 12, 2], eel: [0, 18, 3] };
+function drawHorns(e, S) {
+  const H = HORNS[e.type]; if (!H || (e.type === 'bat' && e.state === 'hang') || (e.type === 'eel' && eelAt(e) < 126)) return;
+  const x = S.cx + S.face * H[0], y = S.foot - Math.round(H[1] * S.sy), skin = tierSkin(e), k = e.tier > 2 ? 'horn-long' : 'horn';
+  SPR.draw(ctx, k, x - H[2], y, { skin }); SPR.draw(ctx, k, x + H[2], y, { flip: true, skin }); if (e.tier > 2) SPR.draw(ctx, 'horn', x, y - 1, { skin });
+}
+// 硬壳: the plate it holds up
+function drawShell(e, S) { const k = clamp(e.shellT / 8, 0, 1); if (k > 0) SPR.draw(ctx, 'sh-plate', S.cx + S.face * (e.w / 2 + 1), S.foot - Math.round(k * 2), { flip: S.flip, sy: 0.4 + k * 0.6 }); }
+// 潜行: only a dark patch on the ground is left of it; under the wick it boils before it bursts
+function drawSunk(e, camX) {
+  const x = Math.round(e.cx - camX), y = Math.round(e.y + e.h), w = e.marked ? 13 + (G.frame >> 1) % 3 : 10, c = e.marked ? '#6fd0ff' : '#6a58ad';
+  R(x - w, y - 1, w * 2, 2, '#0d0917'); R(x - w + 2, y - 2, w * 2 - 4, 1, c); R(x - w - 2, y, w * 2 + 4, 1, c); if (e.marked) for (let i = -1; i <= 1; i++) { const h = 3 + ((G.frame >> 1) + i * 3) % 6; R(x + i * 7 - 1, y - 2 - h, 2, h, c); }
+}
+// a 深影's and a 夜影's health, small, over its head, and under it how near its 架势 is to breaking
+function drawTierBar(e, camX) {
+  const w = e.tier > 3 ? 30 : 18, x = Math.round(e.cx - camX - w / 2), y = Math.round(e.y - (e.tier > 3 ? 13 : 10)), hp = Math.max(0, e.hp / e.maxHp), po = e.brokenT > 0 ? 1 : clamp(e.poise / gritMax(e), 0, 1);
+  R(x - 1, y - 1, w + 2, 6, 'rgba(8,5,16,.82)'); R(x, y, w, 2, '#3a1522'); R(x, y, Math.ceil(w * hp), 2, '#e0405a'); R(x, y + 3, w, 1, '#3a3015'); if (po > 0) R(x, y + 3, Math.ceil(w * po), 1, e.brokenT > 0 && (G.frame >> 2) % 2 ? '#ffffff' : '#ffd75e');
+}
+// 夜影: a hooded thing taller than the wick, with a crown of horns, hands like rakes, and nothing below but smoke
+shade('dusk', robeRows(25, r => (r < 3 ? 2.6 + r * 1.2 : r < 8 ? 6.2 : r < 13 ? 6.2 + (r - 8) * 0.75 : 9.6 + Math.sin(r * 1.1) * 0.5), { face: [1.5, 5.5, 4, 3.4], folds: 7 }), { ink: { 1: '#040309', 2: '#120817', 3: '#26102a', 4: '#4c2142', v: '#c0324c' } });
+SPR.add('dusk-crown', ['v.....v.....v', 'vv...vvv...vv', 'v3v..v4v..v3v', '.v3v.v4v.v3v.', '.v33vv4vv33v.', '..v3334333v..'], { ax: 6.5, ay: 6, ink: Object.assign({}, SHADE_INK, { v: '#c0324c', 3: '#26102a', 4: '#4c2142' }) });
+SPR.add('dusk-hand', ['.vv.', 'v43v', 'v33v', 'v3v3', 'v.v.v', 'v.v.v'], { ax: 2, ay: 1, ink: Object.assign({}, SHADE_INK, { v: '#c0324c', 3: '#26102a', 4: '#4c2142' }) });
+function drawDusk(e, x, y, fl) {
+  const S = shadeStance(e, x, y), skin = fl ? FLASH_SKIN : e.frozenT > 0 ? ICE_SKIN : thinShows(e) ? THIN_SKIN : null, f = S.face, t = e.t, foot = S.foot, D = '#120817', V = '#c0324c';
+  const up = e.state === 'sleep' ? 0.42 : e.state === 'rise' ? 0.42 + 0.58 * Math.min(1, e.st / DUSK.rise) : 1, wind = e.act === 'wind' || e.act === 'tell', go = e.act === 'go' || e.act === 'leap', pant = e.act === 'pant' || e.brokenT > 0;
+  const sy = S.sy * up * (e.brokenT > 0 ? 0.78 : 1) * (1 + Math.sin(t * 0.05) * 0.02), lean = go && e.art === 'charge' ? 6 : wind ? -3 : pant ? 3 : e.vx ? 1 : 0, top = foot - Math.round(24 * sy);
+  for (let i = 0; i < 5; i++) drawTress(ctx, S.cx - 8 + i * 4, foot - 3, (up < 1 ? 2 : 5) + ((i * 5) % 3) + Math.sin(t * 0.08 + i * 1.3) * 1.5, 5, Math.sin(t * 0.05 + i) * 2 - e.vx * 2.4, t * 0.07 + i, [D, D, '#26102a'], V);
+  if (go) for (let i = 1; i < 4; i++) SPR.draw(ctx, 'dusk', S.cx - (Math.sign(e.vx) || f) * i * 8, foot, { flip: S.flip, skin: '#7a1f38', alpha: 0.3 - i * 0.07, sy, lean });
+  SPR.draw(ctx, 'dusk', S.cx, foot, { flip: S.flip, skin, sx: S.sx, sy, lean });
+  const hx = S.cx + lean * 0.8; if (up > 0.6) SPR.draw(ctx, 'dusk-crown', hx + f, top + 2, { flip: S.flip, skin });
+  if (up === 1) { const reach = wind ? -7 : go ? 9 : pant ? 1 : 3 + Math.sin(t * 0.06) * 1.5, hy = foot - (wind ? 21 : go ? 13 : pant ? 5 : 11); SPR.draw(ctx, 'dusk-hand', S.cx + f * (9 + reach * 0.6), hy, { flip: S.flip, skin }); SPR.draw(ctx, 'dusk-hand', S.cx - f * (8 - reach * 0.4), hy + 2, { flip: !S.flip, skin }); }
+  if (fl) return; const ey = foot - Math.round(18.5 * sy), ex = hx + f * 2, col = wind ? ((t >> 2) % 2 ? (e.art ? ARTS[e.art].eyes : '#ffb347') : '#ffffff') : raging(e) ? '#ff5a3c' : '#ffb0b8';
+  if (e.state === 'sleep') { if ((t >> 5) % 4 === 0) SPR.draw(ctx, 'se-slit', ex, ey, { skin: '#6e2236' }); return; }
+  if (wind) { ctx.globalAlpha *= 0.55; drawHoop(ctx, ex, ey, 6 + (t % 8), 1, col, 3); ctx.globalAlpha = 1; } SPR.draw(ctx, pant ? 'se-slit' : 'se-mean', ex, ey + (pant ? 1 : 0), { flip: S.flip, skin: col });
+}
 // 守密影 (守火): a thick, hunched shadow that has taken on the runes of its 青焰密室; asleep it is a curled heap on the floor
 function drawWarden(e, x, y, fl) {
   const skin = shadeSkin(e, fl), S = shadeStance(e, x, y), C = ROUTE_FX.keep.color, EY = '#d8f7ff', f = S.face;

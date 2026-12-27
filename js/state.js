@@ -12,7 +12,7 @@ async function loadStory() {
 const META_KEY = 'wick.meta';
 const Meta = {
   data: null,
-  fresh() { return { run_count: 0, unlocked_endings: [], unlocked_lore_ids: [], lit_lamp_ids: [], dawn_cleared: false, ash_colors: [], book_seen: [], wood_missed: false }; },
+  fresh() { return { run_count: 0, unlocked_endings: [], unlocked_lore_ids: [], lit_lamp_ids: [], dawn_cleared: false, ash_colors: [], book_seen: [], wood_missed: false, mode: null, hard_endings: [] }; },
   load() { this.data = Object.assign(this.fresh(), Store.get(META_KEY, null) || {}); return this.data; },
   save() { Store.set(META_KEY, this.data); },
   unlock(list, id) { const a = this.data[list]; if (a.includes(id)) return false; a.push(id); this.save(); return true; },
@@ -35,6 +35,7 @@ function newRunState() {
     // cards: how many of each way (ways.js), screens in a row without a 星火, the card kept for next time, the way the road
     // promised for the blessing at its end, and the last chapter whose forks showed the lamp shop
     ways: {}, pity: 0, kept: null, lean: null, shopSeen: 0,
+    mode: 'easy', // 简单 or 困难 (MODES), chosen as the run starts
     weapon: null, wlv: 1, // what J does, and how far it has been tempered (weapons.js)
     cries: {}, // how often each card has called out its own name (gifts.js cry)
     toys: null // which games the 顽影 of this chapter have left to play (toys.js)
@@ -46,6 +47,18 @@ const FLOORS = 3; // normal floors per chapter; floor FLOORS + 1 is the boss
 const LAST_CHAPTER_BUILT = 4; // the last chapter that can be played so far
 const diffOf = (ch, floor) => Math.max(1, (ch - 1) * (FLOORS + 1) + floor);
 const runDiff = () => (G.run ? diffOf(G.run.chapter || 1, G.run.floor || 1) : 1);
+
+// ---- 简单 and 困难 ----
+// The story, the roads and the endings are the same in both. What differs is how many shadows there are, which tiers they come in
+// (tiers.js), how hard they hit, and how long the keepers rest.
+// hit: what a blow costs (a fall costs the same in both). thick: the shadows' health. count: how many times as many shadows stand on the road, by chapter.
+// heap: more sleepers in every 影堆. atOnce: how many shadows may be attacking at the same moment. boss: the keepers' health and
+// the length of their rests. odds: rarer blessings, in steps of the lamp shop's upgrade. vigor: how fast 气力 comes back (vigor.js).
+const MODES = {
+  easy: { name: '简单', hit: 1, thick: 1, count: [1, 1, 1, 1], heap: 0, atOnce: 2, boss: { hp: 1, rest: 1 }, odds: 0, vigor: 1.25 },
+  hard: { name: '困难', hit: 1.3, thick: 1.25, count: [1.9, 1.85, 2.1, 1.85], heap: 2, atOnce: 3, boss: { hp: 1.3, rest: 0.8 }, odds: 1, vigor: 1 }
+};
+const modeOf = R => MODES[R && R.mode] || MODES.easy;
 
 // ---- the three fires ----
 // Tunable numbers from the route table in docs/《灯芯》AI 开发提示词.md (keep the two in step).

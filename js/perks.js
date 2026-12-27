@@ -102,7 +102,7 @@ const PERKS = [
   { id: 'feather', w: 'air', g: '焱', name: '火羽', r: 2, max: 1, req: s => s.glide, desc: '滑翔时洒下一片火雨，烧到下面的影。', apply: s => { s.dustGlide = true; } },
   { id: 'waxpile', w: 'shell', g: '积', name: '积蜡', r: 1, max: 1, desc: '每净化 6 只影，长出 1 层护盾，最多攒到 3 层。', apply: s => { s.waxPile = 6; } },
   { id: 'thickbox', w: 'tears', g: '匣', name: '厚匣', r: 1, max: 2, desc: '封蜡匣多掉 3 滴烛泪，也更容易掉火种；打开时炸开一圈，把影震飞。', apply: s => { s.box += 3; } },
-  { id: 'bounty', w: 'tears', g: '赏', name: '悬赏', r: 2, max: 1, desc: '浓影精英掉的烛泪翻倍，还一定掉一颗火种。', apply: s => { s.bounty = true; } },
+  { id: 'bounty', w: 'tears', g: '赏', name: '悬赏', r: 2, max: 1, desc: '浓影和更深的影，掉的烛泪翻倍，还一定掉一颗火种。', apply: s => { s.bounty = true; } },
   { id: 'lampkeep', w: 'glow', g: '守', name: '守灯', r: 1, max: 1, desc: '走到一盏路灯下，强光定住满屏的影。亮着的灯回火快三倍。', apply: s => { s.lampKeep = true; } },
   { id: 'bigorbit', w: 'glow', g: '环', name: '大火轮', r: 2, max: 1, req: s => s.orbit > 0, desc: '火轮转得更大更快，伤害 +1。', apply: s => { s.orbitBig = true; } },
   // 合璧: never rolled like the others; each needs two cards of both its ways (duosReady)
@@ -136,7 +136,7 @@ function initRelics() {
 // Every blessing screen without a 星火 makes the next one likelier (R.pity), and after PITY.sure of them one is certain.
 const PITY = { step: 9, sure: 3 };
 function rarityWeights(R) {
-  const lv = (R.shopLv || 0) + (R.rarityBonus || 0), luck = R.stats.luck;
+  const lv = (R.shopLv || 0) + (R.rarityBonus || 0) + modeOf(R).odds, luck = R.stats.luck;
   return { 1: Math.max(14, 50 - lv * 8 - luck * 6), 2: 35 + lv * 6 + luck * 6, 3: 15 + lv * 7 + luck * 6 + (R.pity || 0) * PITY.step };
 }
 // what the screen shows, in percent. minR: a screen that promised 灯魂 or better leaves the rarities below out
@@ -211,7 +211,7 @@ function perkGlyphsHTML(R) {
 // ---- routes between floors ----
 const ROUTES = {
   normal: { g: '径', name: '平常小巷', desc: '普通的一层。' },
-  elite: { g: '锐', name: '浓影之路', desc: '影更多，还有浓影精英。通过后的祝福至少是灯魂。' },
+  elite: { g: '锐', name: '浓影之路', desc: '影更多，一多半是浓影。通过后的祝福至少是灯魂。' },
   treasure: { g: '宝', name: '封蜡库', desc: '没有敌人，满地烛泪和封蜡匣，限时 40 秒。' },
   night: { g: '夜', name: '无月之夜', desc: '光照变小，但烛泪收益翻倍。' },
   tide: { g: '潮', name: '影潮追击', desc: '影潮从身后慢慢涨上来，咬到一口就退。路灯挡得住它，火球打得退它。通过后得 25 烛泪；一次没被咬到，祝福至少是灯魂。' },

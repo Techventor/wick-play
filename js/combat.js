@@ -28,14 +28,17 @@ function damageEnemy(e, dmg, src) {
     e.inv = 25;
   }
   if (e.boss && (e.state === 'falter' || e.state === 'flare')) return; // gathering himself (Enemy.falter)
+  if (e.type === 'dusk' && e.harmless) { if (e.state === 'sleep' && src !== 'spark') e.woken = true; return; } // struck asleep it only wakes
   if (e.harmless && (e.type === 'waxsoul' || e.type === 'kshade' || (e.type === 'warden' && e.state !== 'reel'))) return; // still asking (or asleep): it does not fight yet
   if (G.run && PLAYER_SRC.includes(src)) { dmg = routeDamage(dmg, src); if (src !== 'weapon') dmg *= W_LV[wlvOf(G.run) - 1]; } // tempered fire is in all it does, not only in the weapon (whose blows have it already)
+  dmg *= warded(e, src); // (tiers.js)
   if (src === 'spark' && !e.boss && e.hp <= dmg) { wearThin(e); return; } // light alone puts no shadow out (ways.js)
   if (e.boss) dmg = litBlow(e, dmg, src);
   if (e.craft === 'mirror' && !e.split) splitImage(e);
   if (e.boss && REST_STATE[e.type] && e.turns < TURNS.parts - 1 && e.hp - dmg <= turnMark(e)) { e.hp = turnMark(e); e.flash = 8; Sfx.play('hit', e.cx); e.falter(G.player); return; } // a third at a time
   e.hp -= dmg; e.flash = 8; Sfx.play('hit', e.cx);
   if (e.type === 'caster' && e.hp > 0) e.tp = true;
+  if (e.tier > 2 && e.hp > 0) grind(e, GRIND[src] || 0); // its 架势 (tiers.js)
   if (e.hp <= 0) {
     if (e.type === 'bomber') { e.fuse = 50; e.vx = 0; e.harmless = true; floatText(e.cx, e.y - 4, '！', '#ff6a3d'); return; }
     killEnemy(e, src);
@@ -66,9 +69,10 @@ function killEnemy(e, src) {
   const purified = (src === 'stomp' || (src === 'weapon' && e.clean)) && e.shade, back = src === 'stomp' ? R.stompHeal : Math.ceil(R.stompHeal * 0.6);
   Particles.burst(cx, cy, 14, purified ? '#d9ff8a' : '#6b4fa0', 2.5, 30);
   Sfx.play(purified ? 'purify' : 'stomp', cx);
-  const n = (e.elite || e.type === 'warden' ? (S.bounty ? 10 : 5) : ri(1, 2)) + (e.thinT > 0 ? 1 : 0); // (照虚: it had nothing left to hold them with)
+  const rich = S.bounty && (e.elite || e.type === 'warden') ? 2 : 1, n = (e.type === 'warden' ? 5 : tierTears(e)) * rich + (e.thinT > 0 ? 1 : 0); // (照虚: it had nothing left to hold them with)
   for (let i = 0; i < n; i++) G.pickups.push(makePickup('tear', cx, cy, rnd(-1.8, 1.8), rnd(-4.5, -2)));
-  if ((e.elite && (S.bounty || Math.random() < 0.25)) || (S.honey && Math.random() < 0.04)) G.pickups.push(makePickup('flame', cx, cy, 0, -3));
+  if ((e.elite && (S.bounty || Math.random() < TIERS[e.tier].flame)) || (S.honey && Math.random() < 0.04)) G.pickups.push(makePickup('flame', cx, cy, 0, -3));
+  splitApart(e, src); if (e.type === 'dusk') duskGone(e, cx, cy);
   killGifts(e, src, cx, cy); // 灼芯, 烟花, 燎原, 借力, 满城灯火 (gifts.js)
   if (R.weapon === 'lantern' && R.wlv > 1 && !e.oilBlown && (src === 'burn' || e.burnN > 0 || G.flames.some(f => f.oil && aabb(f, e)))) oilDeath(e, cx, cy); // 提灯, tempered
   if (purified) {
@@ -110,18 +114,20 @@ function enemyContacts(p) {
       standOn(); p.vy = ((Input.down.jump ? -6.6 : -4.6) - S.stompUp) * gd; p.jumping = false;
       p.airJumps = S.jumps - 1; p.combo++; G.freeze = 3; Music.chime(p.combo); // every stomp of a chain sounds one note higher
       if (p.combo >= 2) { p.boostT = 100; p.boostLv = p.combo; } // chained stomps: faster and brighter for a moment
-      const dmg = e.boss ? S.stompBoss + (p.pounding ? 1 : 0) + (S.skyfall ? fallTiers(p) >> 1 : 0) : 99;
+      const dmg = e.boss || e.tier > 1 ? S.stompBoss + (p.pounding ? 1 : 0) + (S.skyfall ? fallTiers(p) >> 1 : 0) : 99;
       p.pounding = false;
       if (e.sated) e.spitWax(); // 吞火: the first stomp only makes a sated shadow spit the wax out
       else if (e.stompsLeft > 1) {
         if (e.inv <= 0 && !e.harmless) { e.stompsLeft--; e.inv = (e.type === 'warden' ? WARDEN : KSHADE).inv; e.flash = 10; Sfx.play('stomp'); Particles.burst(cx, cy, 10, e.type === 'warden' ? ROUTE_FX.keep.color : '#e8d6ae', 1.8, 20); }
       }
+      else if (e.tier > 1) tierStomp(e, dmg);
       else damageEnemy(e, dmg, 'stomp');
       if (S.leverage) { p.dashCd = 0; p.dashN = S.dashes; }
       if (p.combo >= 2) { addTears((p.combo - 1) * S.coinMult); floatText(cx, cy - 8, '×' + p.combo, '#ffd75e'); }
       if (S.quake) quakeWave(p, e, cx, cy + e.h / 2);
       Particles.burst(cx, cy, 8, '#f3e6c8', 2, 18);
       stompGifts(p, e, cx, cy);
+      vigorUp(p, VIGOR.gain.stomp);
     } else if (p.dashT > 0) {
       brush(p);
       dashThrough(p, e); // 影刃, 长影
@@ -142,7 +148,7 @@ function chainFrom(src, n, dmg) {
 }
 function nearestEnemy(x, y, range, light) { // light: for a spark, which has nothing left to do to a shadow worn thin, and lets a 影堆 sleep
   let best = null, bd = range * range;
-  for (const e of G.enemies) { if (!targetable(e) || (light && (e.thinT > 0 || e.type === 'heap'))) continue; const d = (e.cx - x) ** 2 + (e.y + e.h / 2 - y) ** 2; if (d < bd) { bd = d; best = e; } }
+  for (const e of G.enemies) { if (!targetable(e) || (light && (e.thinT > 0 || e.type === 'heap' || (e.type === 'dusk' && e.harmless)))) continue; const d = (e.cx - x) ** 2 + (e.y + e.h / 2 - y) ** 2; if (d < bd) { bd = d; best = e; } }
   return best;
 }
 
@@ -188,11 +194,11 @@ function updateShots(L, p) {
     for (const e of G.enemies) {
       if (!targetable(e) || s.hit.has(e) || (s.homing && !s.ember && e.thinT > 0) || !aabb(s, e)) continue;
       s.hit.add(e);
-      if (s.own) { // 火苗's spark: far out it tells
-        weaponHit(p, e, { dmg: s.dmg, push: 1.1, stun: 13, poise: 0.7 }, { dir: Math.sign(s.vx) || 1, crit: s.age > 17, x: s.x, y: s.y, quiet: s.age <= 17, far: true }); s.life = 0; break;
+      if (s.own) { // 火苗's spark
+        weaponHit(p, e, { dmg: s.dmg, push: 1.1, stun: 13, poise: 0.7 }, { dir: Math.sign(s.vx) || 1, x: s.x, y: s.y, quiet: true, far: true }); s.life = 0; break;
       }
-      if (e.type === 'shield' && Math.sign(s.vx) === -e.dir && !s.homing) {
-        s.life = 0; Sfx.play('clink'); Particles.burst(s.x, s.y, 6, '#f3e6c8', 1.5, 12); break;
+      if ((e.type === 'shield' || shellUp(e)) && Math.sign(s.vx) === -e.dir && !s.homing) { // (a big one breaks a 硬壳)
+        if (shellUp(e) && s.big) crackShell(e); else { s.life = 0; Sfx.play('clink'); Particles.burst(s.x, s.y, 6, '#f3e6c8', 1.5, 12); break; }
       }
       const ball = !s.homing && !s.wind && !s.star; // a real fireball: only it carries the fire blessings
       let dmg = s.dmg != null ? s.dmg : s.mirrored ? 2 : ball ? S.fireDmg : 1; // a shot thrown back by the mirror shard hits harder
@@ -251,6 +257,7 @@ function updateHazards(L, p) {
       if (h.kind === 'star' && nearLitLamp(h.x + 3, h.y + 3, NIGHT_LAMP.reach)) { // a falling star burns away in a lamp's light
         h.life = 0; Particles.burst(h.x + 3, h.y + 3, 6, ROUTE_FX.share.color, 1.2, 14); continue;
       }
+      if (h.near && waveEnds(L, h)) { h.life = 0; continue; } // 震地 (tiers.js)
       if (h.kind === 'hand' && hit) { G.shake = Math.max(G.shake, 6); Sfx.play('boom'); }
       if (h.kind === 'dust' && L.solid(Math.floor((h.x + 4) / T), Math.floor((h.y + 8) / T))) {
         Object.assign(h, { kind: 'puff', x: h.x - 7, y: Math.floor((h.y + 8) / T) * T - 10, w: 22, h: 10, vx: 0, vy: 0, grav: 0, life: 50 });

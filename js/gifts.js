@@ -293,7 +293,7 @@ function scald(k) { // 烛泪磁石: a tear on its way to the wick
 }
 function lampFlash(p, l) { // 守灯
   const x = l.x + 4, y = l.y + 4, Q = GIFT.flash; giftFx('flash', x, y, 36, { light: 280 }); giftRing(x, y, 90, '#fff6d8'); wSound('tell', 0.9); G.shake = Math.max(G.shake, 4); cry('lampkeep', x, y - 14);
-  for (const e of onScreen()) { giftBlow(p, e, { dmg: Q.dmg, push: 0.5, poise: 3 }, x, y); if (!e.dead && !e.boss && !e.fixed) { e.stunT = Math.max(e.stunT, Q.stun); e.kx = e.ky = 0; } }
+  for (const e of onScreen()) { giftBlow(p, e, { dmg: Q.dmg, push: 0.5, poise: 3 }, x, y); if (!e.dead && !e.boss && !e.fixed) { daze(e, Q.stun); e.kx = e.ky = 0; } }
 }
 function phoenixFire(p) { // 不灭之焰
   giftFx('blaze', p.cx, p.cy, 54, { light: 420 }); giftRing(p.cx, p.cy, 170, '#ffd75e'); giftRing(p.cx, p.cy, 90, '#ffffff'); Sfx.play('boom', p.cx); Sfx.play('ignite', p.cx); wSound('rumble', 1);

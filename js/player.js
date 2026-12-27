@@ -7,6 +7,7 @@ class Player {
       inv: 60, dashT: 0, dashInv: 0, dashCd: 0, dashN: S.dashes, rushT: 0, fireCd: 0, wall: 0, combo: 0, groundT: 0, dropT: 0, dropThrough: false, squash: 0, gliding: false, walkT: 0,
       atk: null, atkBuf: 0, holdT: 0, chain: 0, chainT: 0, edgeT: 0, snipT: 0, hurtT: 0, zip: null, stepped: false, beats: 0, beatT: 0, chimeUps: 0, // the weapon in its hand (weapons.js)
       streak: 0, streakT: 0, streakMax: 1, streakPop: 0, heat: 0, heatT: 0, rageT: 0, drawT: 0, sureT: 0, ramT: 0, runT: 0, decoyCd: 0, aim: null, aimT: 0, swallowN: 0, // 连击, and what the cards keep count of (gifts.js)
+      vigor: vigorMax(G.run), vigorT: 0, spent: false, vigorFade: 0, vigorShake: 0, fizzles: 0, strokeAgo: 99, // 气力, what a strike costs (vigor.js)
       pounding: false, poundHang: 0, riding: null, inVent: false, boostT: 0, boostLv: 0, hitWall: 0, gdir: 1, apex: 0 });
     this.apex = this.y; // the highest it has been since it last pushed off (天降)
     this.safe = { x: this.x, y: this.y }; this.trail = []; this.bladeHit = new Set();
@@ -201,7 +202,7 @@ class Player {
       floatText(this.cx, this.y - 8, '-' + GOLD_BODY.cost, '#f3dca0'); Particles.burst(this.cx, this.cy, 18, '#f0c674', 2.6, 28);
       hurtGifts(this, true); return true;
     }
-    R.flame_hp -= Math.round(d * HIT * (force ? 1 : floorHitMult())); // a blow costs a little more every floor (state.js), a fall the same
+    R.flame_hp -= Math.round(d * HIT * (force ? 1 : floorHitMult() * modeOf(R).hit)); // a blow costs a little more every floor and in 困难 (state.js), a fall the same everywhere
     R.hits++; this.inv = Math.round(S.invuln * R.invulnMult); Sfx.play('hurt'); G.shake = 10; G.freeze = 4;
     Particles.burst(this.cx, this.cy, 16, flameNow(), 2.5, 30);
     if (force) this.streak = 0; else hurtGifts(this, false); // 荆棘蜡衣, 怒芯; the count of 连击 is lost

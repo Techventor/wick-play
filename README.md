@@ -30,7 +30,8 @@
 ## 有什么好玩的
 
 - **三种火，三种走法。** 打败每章的司火者后，决定怎么对待他的残火：分给他，夺过来，还是封存起来。世界的样子、同伴、影和后面的 Boss 都会跟着变。
-- **六件武器。** 灯钩、提灯、镜片、风铃、烛剪、火苗，各有连招、蓄力和下劈，还能淬火升级。
+- **六件武器。** 灯钩、提灯、镜片、风铃、烛剪、火苗，各有连招、蓄力和下劈，还能淬火升级。出手要花气力，看准了再打，比一直按更划算。
+- **简单和困难。** 影分淡影、浓影、深影、夜影四等，越深越难打退，会突进、吐影、震地，也会躲、会挡。困难里四等都有，数量也多出一大半；剧情和结局两种都一样。
 - **91 张祝福，7 种芯法。** 同一种芯法拿得越多，醒来的本事越多；两种芯法走深了，会遇上 12 张「合璧」。
 - **四章，四个结局。** 每次轮回，神话之书都会多写几行，原来的神话也会一点点被改掉。
 - **不只是打架。** 路上会遇到只想玩的顽影，陪它们猜灯谜、学敲钟、找火星、你追我赶。
@@ -64,6 +65,7 @@
 The great candle that lit the world has gone out. You are its last piece of wick, and your flame is both your health and your light. Run, jump, stomp and fight through four chapters, and decide what to do with the last fire of each keeper you defeat: share it, devour it or keep it safe. Your answers change the world, your companions, the later bosses and the ending.
 
 - 6 weapons, 91 blessings in 7 styles, 4 chapters and 4 endings
+- Easy and Hard modes, with four tiers of shadow, and a stamina gauge that rewards well-timed blows
 - Keyboard: arrow keys move, Space jumps, J attacks (hold for a stronger blow), Esc pauses
 - Touch: buttons appear below the picture on tablets and phones
 

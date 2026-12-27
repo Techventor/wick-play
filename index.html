@@ -37,6 +37,10 @@ body{
 .bar i{display:block; height:100%; width:100%; background:var(--flame); transition:width .2s}
 .bar.low{animation:low .7s steps(2) infinite}
 @keyframes low{50%{border-color:var(--ember)}}
+/* 气力: a thinner bar in the weapon's row; red while spent, with a glow that comes and goes (vigor.js) */
+.bar.vigor{height:.31em; border-color:rgba(243,230,200,.4)} .bar.vigor i{background:#f5dfae}
+.bar.vigor.spent{border-color:#ff5440; background:rgba(150,30,30,.75); animation:vigor-pulse .45s ease-in-out infinite alternate} .bar.vigor.spent i{background:#ff6a50}
+@keyframes vigor-pulse{to{border-color:#ffb0a0; box-shadow:0 0 7px 1px rgba(255,84,64,.9)}}
 .pip{width:.75em; height:.75em; display:inline-block; background:var(--spirit); transform:rotate(45deg); margin-inline:2px}
 .tear-ico{width:.6em; height:.8em; display:inline-block; background:#f3dca0; border-radius:50% 50% 50% 50% / 35% 35% 65% 65%; box-shadow:0 0 5px rgba(243,220,160,.8)}
 .num{font-family:var(--f-pixel); font-variant-numeric:tabular-nums; letter-spacing:.04em}
@@ -319,6 +323,17 @@ h2{font-size:clamp(24px,4.6vw,38px)}
 .card.danger:hover{border-color:var(--devour)}
 .save-confirm{display:none; margin:0; font-size:13px; color:var(--devour)}
 .card.armed{border-color:var(--devour); background:color-mix(in srgb,var(--devour) 14%,var(--panel))} .card.armed .save-confirm{display:block}
+/* 简单 or 困难 (ov-mode): each card says what its way means in a few short lines */
+#ov-mode .panel{width:min(100%,640px)}
+.mode-card{--c:var(--flame); border-color:color-mix(in srgb,var(--c) 34%,var(--line))}
+.mode-card[data-mode="hard"]{--c:#b9a6ff; background:linear-gradient(170deg,color-mix(in srgb,#6a4a9c 24%,var(--panel)),var(--panel) 62%)}
+.mode-card:hover,.mode-card:focus-visible{border-color:var(--c)}
+.mode-card .card-name{font-size:26px; color:var(--c)}
+.mode-line{margin:0; font-size:14px; line-height:1.65; color:var(--wax)}
+.mode-rules{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:13px; line-height:1.55; color:var(--wax-dim)}
+.mode-rules li{position:relative; padding-left:14px; text-wrap:pretty} .mode-line{text-wrap:balance}
+.mode-rules li::before{content:""; position:absolute; left:2px; top:calc(.78em - 3px); width:5px; height:5px; background:var(--c); transform:rotate(45deg)}
+body.morning #ov-mode :is(.eyebrow,.odds){color:#efe4cc; text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.8)} body.morning #ov-mode .btn.ghost{background:rgba(30,22,44,.6)}
 /* title cover: the name, a quiet flicker, and nothing to read */
 #title-name{font-size:clamp(64px,13vw,120px); letter-spacing:.08em; animation:flicker 5s ease-in-out infinite}
 /* after 第零次黎明 the title screen is morning: keep the words readable on a bright sky */
@@ -331,6 +346,10 @@ body.titled #pad{display:none!important}
   body.titled{justify-content:flex-start; padding-top:calc(env(safe-area-inset-top,0px) + 6vh)}
   #ov-title,body.morning #ov-title,#ov-title:has(details[open]){background:none!important; place-items:start center; padding-top:calc(env(safe-area-inset-top,0px) + 6vh + (100vw - 32px)*.5625 + 22px)}
   body.morning #title-latin{color:var(--flame)}
+}
+/* a tall upright screen has room for the two cards under the picture, as the title's words are */
+@media (max-aspect-ratio:1/1) and (min-height:780px){
+  #ov-mode{background:none; -webkit-backdrop-filter:none; backdrop-filter:none; place-items:start center; padding-top:calc(env(safe-area-inset-top,0px) + 6vh + (100vw - 32px)*.5625 + 14px)}
 }
 body.morning #title-name{color:#fffaf0; text-shadow:0 0 22px rgba(255,214,140,.75),0 4px 0 #b5652a}
 body.morning #title-latin{color:#8a4a1c}
@@ -374,14 +393,15 @@ body.morning #ov-title .btn.ghost{background:rgba(30,22,44,.55)}
   .arm-cv{aspect-ratio:132/46} #ov-arms .card{padding:12px 14px; gap:7px} #ov-arms .seal{width:40px; height:40px; font-size:23px} #ov-arms .moves{font-size:12.5px; gap:4px} }
 @media (max-height:480px){
   #dialog{min-height:76px} #dialog.faced{padding-left:80px} #dialog-face{left:6px; width:64px; height:64px}
-  #ov-perk,#ov-arms,#ov-route,#ov-shop{padding:10px 14px; place-items:start center}
+  #ov-perk,#ov-arms,#ov-route,#ov-shop,#ov-mode{padding:10px 14px; place-items:start center}
   #ov-arms .panel{gap:6px} #ov-arms h2{font-size:18px} #ov-arms .eyebrow,#ov-arms .card-note.line{display:none} #ov-arms .card{padding:8px; gap:5px} #ov-arms .seal{width:28px; height:28px; font-size:16px} .moves{font-size:11.5px; line-height:1.4; gap:3px} .moves div{grid-template-columns:38px 1fr}
-  :is(#ov-perk,#ov-route,#ov-shop) .panel{gap:8px} :is(#ov-perk,#ov-route,#ov-shop) h2{font-size:20px} :is(#ov-perk,#ov-route,#ov-shop) .eyebrow{display:none}
-  :is(#ov-perk,#ov-route,#ov-shop) .card{padding:10px; gap:6px} :is(#ov-perk,#ov-route,#ov-shop) .seal{width:34px; height:34px; font-size:19px}
+  :is(#ov-perk,#ov-route,#ov-shop,#ov-mode) .panel{gap:8px} :is(#ov-perk,#ov-route,#ov-shop,#ov-mode) h2{font-size:20px} :is(#ov-perk,#ov-route,#ov-shop,#ov-mode) .eyebrow{display:none}
+  :is(#ov-perk,#ov-route,#ov-shop,#ov-mode) .card{padding:10px; gap:6px} :is(#ov-perk,#ov-route,#ov-shop) .seal{width:34px; height:34px; font-size:19px}
+  #ov-mode .card-name{font-size:21px} .mode-line{font-size:13px; line-height:1.5} .mode-rules{font-size:12px; line-height:1.45; gap:2px}
   .card.staged{padding-top:0!important} .card-cv{aspect-ratio:168/50; margin:0 -10px; width:calc(100% + 20px)} .cards.four .layby{right:4px; top:4px; padding:5px 7px; font-size:11px}
   :is(#ov-perk,#ov-route,#ov-shop) .card-desc{font-size:12.5px; line-height:1.45} :is(#ov-perk,#ov-route,#ov-shop) .card-note{font-size:11px; line-height:1.4}
 }
-@media (prefers-reduced-motion:reduce){ .card,#choices.ceremony .card,.card.fire.pending,#hud-umbra.up{animation:none} .btn,.card,.card.fire,.bar i{transition:none} #banner{transition:none} #title-name{animation:none} .g.wood{animation:none}
+@media (prefers-reduced-motion:reduce){ .card,#choices.ceremony .card,.card.fire.pending,#hud-umbra.up,.bar.vigor.spent{animation:none} .btn,.card,.card.fire,.bar i{transition:none} #banner{transition:none} #title-name{animation:none} .g.wood{animation:none}
   #ending-lines p,.ending-after{animation:none; opacity:1; pointer-events:auto} .way-pips i.next{animation:none} }
 </style>
 
@@ -394,7 +414,7 @@ body.morning #ov-title .btn.ghost{background:rgba(30,22,44,.55)}
     <div class="hud-l">
       <div class="hud-row"><span class="flame-ico" id="hud-flame-ico"></span><span class="bar" id="hud-bar"><i id="hud-flame-fill"></i></span><span class="num" id="hud-flame"></span><span id="hud-shield"></span></div>
       <div class="hud-row"><i class="tear-ico"></i><span class="num" id="hud-tears">0</span><span id="hud-umbra"></span><span class="num" id="hud-combo"></span></div>
-      <div class="hud-row" id="hud-arm"></div>
+      <div class="hud-row"><span id="hud-arm"></span><span class="bar vigor" id="hud-vigor" hidden><i></i></span></div>
     </div>
     <div class="hud-r">
       <div class="hud-row"><span class="depth" id="hud-depth"></span><span class="biome" id="hud-biome"></span></div>
@@ -448,7 +468,18 @@ body.morning #ov-title .btn.ghost{background:rgba(30,22,44,.55)}
       </dl>
       <p class="touch-note">用画面下方的按键操作：◀ ▶ 移动，▼ 穿过木板，「跳」「攻」「冲」分别是跳跃、出手和冲刺。「攻」按住再松开更狠，空中按住 ▼ 再按「攻」往下打。对话时轻点画面继续，游戏中轻点画面暂停。</p>
     </details>
-    <p class="best dev-note">开发版 · 阶段 4：序幕、四章与四个结局。按 ` 开关调试模式：F1–F4 跳章节 · F5 预设抉择 · F6 焦木 · F7 清空存档 · F8 本章 Boss · F9 换武器</p>
+    <p class="best dev-note">开发版 · 阶段 4：序幕、四章与四个结局。按 ` 开关调试模式：F1–F4 跳章节 · F5 预设抉择 · F6 焦木 · F7 清空存档 · F8 本章 Boss（Shift+F8 换难度） · F9 换武器</p>
+  </div>
+</div>
+
+<!-- 简单 or 困难: asked when a run is started from the title (main.js openMode). The title picture stays behind it -->
+<div class="overlay dim" id="ov-mode" hidden>
+  <div class="panel">
+    <p class="eyebrow">难度</p>
+    <h2 id="mode-title"></h2>
+    <div class="cards two" id="modes"></div>
+    <p class="odds">剧情和结局两种都一样。<span class="keys-only">← → 选，回车确认，Esc 返回。</span></p>
+    <div class="row"><button class="btn ghost" id="mode-back">返回</button></div>
   </div>
 </div>
 
@@ -596,10 +627,12 @@ body.morning #ov-title .btn.ghost{background:rgba(30,22,44,.55)}
 <script src="js/combat.js"></script>
 <script src="js/toys.js"></script>
 <script src="js/heaps.js"></script>
+<script src="js/tiers.js"></script>
 <script src="js/rain.js"></script>
 <script src="js/tunes.js"></script>
 <script src="js/music.js"></script>
 <script src="js/weapons.js"></script>
+<script src="js/vigor.js"></script>
 <script src="js/gifts.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/people.js"></script>

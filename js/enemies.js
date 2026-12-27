@@ -34,10 +34,16 @@ const SHOVE = 20;
 const TURNS = { parts: 3, time: 64, tears: 5, back: 3 };
 const turnMark = e => e.maxHp * (TURNS.parts - 1 - e.turns) / TURNS.parts; // where the third he is in ends
 const paceOf = (e, top) => 1 + (top - 1) * Math.min(1, (e.turns || 0) / (TURNS.parts - 1)); // up to `top` times as fast, in his last third
-const breath = e => (e.turns === TURNS.parts - 1 && e.moveI % 2 ? 0.3 : 1); // in his last third every other pause is a short one: two moves run together
+// 困难 keepers rest less (MODES.boss.rest, state.js). A pause between two moves simply shrinks; a window the wick hits him in
+// (open) never goes under three quarters
+const keeperRest = (frames, open) => frames * (open ? Math.max(0.75, modeOf(G.run).boss.rest) : modeOf(G.run).boss.rest);
+const breath = e => keeperRest(e.turns === TURNS.parts - 1 && e.moveI % 2 ? 0.3 : 1); // in his last third every other pause is a short one: two moves run together
 const bowed = e => e.brokenT > 0 || (e.state === 'falter' && e.st < 38); // (how he is drawn)
 // which shadows can eat a 蜡泊 (a melted wax figure) and grow sated, and which can learn 赫尔's craft (walk to a lamp)
 const EATERS = ['blob', 'hopper', 'spiker', 'moth', 'bat', 'bomber', 'shield'], WALKERS = ['blob', 'spiker', 'bomber'];
+// a 蜡鳗 waits this long between two rises, a 蜡炮 and a 施法影 between two shots, by tier
+const EEL_WAIT = [120, 85, 60], TURRET_WAIT = [110, 85, 65], CASTER_WAIT = [150, 115, 90];
+const eelAt = e => { const w = EEL_WAIT[e.tier - 1]; return Math.max(0, (e.t + e.phase) % (w + 50) - w + 120); }; // the ground boils from 90 on, it is up from 120 to 170
 const EDEF = {
   blob: { w: 12, h: 10, hp: 1.6, spd: 0.45, stomp: true, edge: true, shade: true },
   hopper: { w: 12, h: 12, hp: 1.6, spd: 0.7, stomp: true, shade: true },
@@ -55,6 +61,7 @@ const EDEF = {
   waxsoul: { w: 12, h: 18, hp: 3, spd: 0.55, stomp: true, fly: true, fixed: true }, // 蜡魂: a townsperson the wick melted
   kshade: { w: 14, h: 38, hp: 8, spd: 0.6, stomp: true, fixed: true },             // a swallowed keeper's shadow (KSHADE)
   heap: { w: 34, h: 18, hp: 1, spd: 0, stomp: true, fixed: true, noElite: true }, // 影堆: a handful of shadows asleep in a heap (heaps.js)
+  dusk: { w: 18, h: 26, hp: 18, spd: 0.55, stomp: true, shade: true, fixed: true, noElite: true }, // 夜影, the fourth tier (tiers.js)
   // 守火: guards a 青焰密室 (WARDEN); thicker with floors and 影势, but never an elite
   warden: { w: 16, h: 18, hp: 6, spd: 0.5, stomp: true, shade: true, noElite: true },
   hel: { w: 16, h: 40, hp: 42, spd: 0.55, stomp: true, boss: true },
@@ -78,7 +85,7 @@ class Enemy {
     if (type === 'eel') { this.groundY = footY; this.y = footY; this.hidden = true; }
     if (type === 'jelly') this.y = footY - T - 8;
     if (type === 'pouncer') { this.heal = extra.heal; this.state = 'seek'; }
-    if (type === 'heap') { this.kinds = extra.kinds || ['blob', 'blob', 'hopper']; this.lead = extra.lead; this.state = 'sleep'; this.w = Math.ceil(this.kinds.length * 0.6) * 10 + 4; this.x += (D.w - this.w) / 2; }
+    if (type === 'heap') { this.kinds = extra.kinds || ['blob', 'blob', 'hopper']; this.tiers = extra.tiers || []; this.lead = extra.lead; this.state = 'sleep'; this.w = Math.ceil(this.kinds.length * 0.6) * 10 + 4; this.x += (D.w - this.w) / 2; }
     if (type === 'waxsoul') Object.assign(this, { statue: extra.statue, state: 'sleep', hidden: true, harmless: true, stompsLeft: WAXSOUL.stomps });
     if (type === 'kshade') {
       this.form = KSHADE[extra.form] ? extra.form : 'lamplighter';
@@ -87,6 +94,7 @@ class Enemy {
       this.baseY = this.y;
     }
     if (type === 'warden') Object.assign(this, { state: 'sleep', harmless: true, stompsLeft: WARDEN.stomps, dir: 1 });
+    if (type === 'dusk') Object.assign(this, { state: 'sleep', harmless: true });
     if (extra.veiled) this.veiled = true;      // 隐影 (守火): only shows inside the wick's light (draw-actors.js)
     if (extra.craft) this.craft = extra.craft; // a craft learned from a swallowed keeper (state.js KEEPER_CRAFT)
     if (extra.image) this.image = true;        // a reflection split off a shadow that learned 维恩's craft: one hit
@@ -109,16 +117,18 @@ class Enemy {
       const F = NIGHT_FORMS[this.form];
       Object.assign(this, { w: F.w, h: F.h, hp: F.hp, y: footY - F.h, moveI: 0, hist: [], guard: true, phaseN: 0, moves: nightMoves(this.form, G.run, 0) });
     }
-    if (!D.boss && !D.friendly && !extra.image) this.hp = Math.round(this.hp * floorThick(diff) * 10) / 10; // thicker every floor (state.js)
-    if (extra.elite) { this.elite = true; this.hp = this.hp * 2 + 1; }
+    if (!D.boss && !D.friendly && !extra.image) this.hp = Math.round(this.hp * floorThick(diff) * modeOf(G.run).thick * 10) / 10; // thicker every floor, and in 困难 (state.js)
+    const tier = type === 'dusk' ? 4 : extra.tier || 1; if (tier > 1) giveTier(this, tier); // 浓影, 深影, 夜影 (tiers.js)
+    if (extra.bit) { this.bit = true; this.hp *= 0.5; } // a scrap of a bigger one (分裂, 唤群)
     if (!D.boss && !D.friendly && !D.fixed) this.hp += umbraHp(G.run); // and with 影势
     if (D.boss) this.turns = 0; // how many thirds he has lost (TURNS)
+    if (D.boss) this.hp = Math.round(this.hp * modeOf(G.run).boss.hp); // 困难: thicker keepers (MODES, state.js)
     this.maxHp = this.hp;
   }
   get cx() { return this.x + this.w / 2; }
   update(L, p) {
     const R = G.run;
-    let sp = this.spd * R.stats.enemySpeed * R.enemySpeedMult * (1 + Math.min(0.4, (runDiff() - 1) * 0.025)) * (this.elite ? 1.15 : 1);
+    let sp = this.spd * R.stats.enemySpeed * R.enemySpeedMult * (1 + Math.min(0.4, (runDiff() - 1) * 0.025)) * TIERS[this.tier].haste * spurred(this);
     const far = this.type === 'pouncer' ? POUNCE.wake : 0; // a 扑灯影 sets off a little before it comes into view
     if (!this.boss && (this.x > G.camX + VW + 48 + far || this.x + this.w < G.camX - 160 || this.y > G.camY + VH + 90 || this.y + this.h < G.camY - 110 - far)) return;
     this.t++; this.st++;
@@ -135,6 +145,7 @@ class Enemy {
     if (this.frozenT > 0) this.frozenT--;
     if (this.sealT > 0 && --this.sealT === 0) this.seals = 0; // 火漆 falls off
     if (this.thinT > 0 && --this.thinT === 0) this.hp = Math.max(this.hp, this.maxHp * THIN.back); // 照虚: nobody came, and it has gathered itself (ways.js)
+    if (this.tier > 1) this.gritTick();
     if (this.boss) {
       if (this.state === 'falter') { this.falterTick(L, p); return; }
       if (this.poiseT > 0) this.poiseT--; else if (this.poise > 0 && this.t % 15 === 0) this.poise = Math.max(0, this.poise - 0.5);
@@ -144,8 +155,11 @@ class Enemy {
     const g = GRAV * G.biome.grav;
     if (this.veiled) this.unveil(R);
     if (this.shade && G.frame % 9 === 0 && !(this.veiled && this.seen < 0.5)) Particles.list.push({ x: this.x + rnd(1, this.w - 1), y: this.y + 1, vx: rnd(-0.15, 0.15), vy: -rnd(0.3, 0.6), life: 20, max: 20, color: '#2a2140', grav: 0, size: 1 });
+    if (NOTICE.kinds.includes(this.type)) this.notice(p);
+    const awake = this.roused || this.type === 'caster' || (this.type === 'bat' && this.state === 'fly');
+    if (this.arts && awake && this.tier < 4 && this.artStep(L, p, sp, g, G.enemies)) { this.actCue(p); return; } // a move of its own (tiers.js)
     switch (this.type) {
-      case 'blob': case 'spiker': case 'bomber': if (this.roused) this.stalk(L, p, sp, g, G.enemies); else if (!(this.craft === 'snuff' && this.toLamp(L, sp, g))) this.walk(L, sp, g); break;
+      case 'blob': case 'spiker': case 'bomber': if (this.craft === 'snuff' && !this.act && this.toLamp(L, sp, g)) break; if (this.roused) this.stalk(L, p, sp, g, G.enemies); else this.walk(L, sp, g); break;
       case 'shield': {
         const near = Math.abs(p.cx - this.cx) < (this.roused ? HEAP.sight : 110) && Math.abs(p.y - this.y) < 40;
         if (near) {
@@ -167,13 +181,14 @@ class Enemy {
       case 'heap': heapSleeps(this, p); break;
       case 'kshade': this.kshadeAI(L, p, sp, g); break;
       case 'warden': this.wardenAI(L, p, sp, g); break;
+      case 'dusk': this.duskAI(L, p, sp, g); break;
       case 'bat':
         if (this.state === 'hang') { if (Math.abs(p.cx - this.cx) < 44 && p.y > this.y) { this.state = 'drop'; this.st = 0; this.vy = 0; } }
         else if (this.state === 'drop') { this.vy = Math.min(this.vy + 0.25, 3.2); this.y += this.vy; if (this.y >= p.y - 6 || this.st > 50) { this.state = 'fly'; this.vx = 0; this.vy = 0; } }
         else this.chase(p, sp * 1.4, 400);
         break;
       case 'eel': {
-        const c = (this.t + this.phase) % 170;
+        const c = eelAt(this);
         this.hidden = c < 120;
         if (c >= 90 && c < 120 && c % 6 === 0) Particles.burst(this.cx, this.groundY, 3, G.biome.dirt2, 1.2, 14);
         this.y = this.hidden ? this.groundY : this.groundY - 20 * Math.min(1, (c - 120) / 6);
@@ -182,13 +197,13 @@ class Enemy {
       case 'jelly': this.y = this.baseY + Math.sin((this.t + this.phase) / 26) * 18; break;
       case 'turret':
         this.dir = p.x < this.x ? -1 : 1; this.vy += g; moveY(this, L);
-        if (this.t % 110 === 0 && Math.abs(p.x - this.x) < 230)
+        if (this.t % TURRET_WAIT[this.tier - 1] === 0 && Math.abs(p.x - this.x) < 230)
           G.hazards.push({ kind: 'wax', x: this.cx - 3 + this.dir * 8, y: this.y + 3, w: 6, h: 6, vx: this.dir * 2, vy: 0, life: 170 });
         break;
       case 'caster':
         this.dir = p.cx < this.cx ? -1 : 1; this.vy += g; moveY(this, L);
         if (this.tp) this.teleport(L);
-        if (this.t % 150 === 0 && Math.abs(p.cx - this.cx) < 230) {
+        if (this.t % Math.round(CASTER_WAIT[this.tier - 1] * (raging(this) ? 0.6 : 1)) === 0 && Math.abs(p.cx - this.cx) < 230) {
           G.hazards.push({ kind: 'orb', x: this.cx - 4, y: this.y - 6, w: 8, h: 8, vx: this.dir * 0.8, vy: -0.6, life: 280, homing: true });
           Particles.burst(this.cx, this.y, 8, '#b18cff', 1.5, 18);
         }
@@ -203,6 +218,7 @@ class Enemy {
       case 'abyss': this.abyssAI(L, p, sp, g); break;
     }
     if (this.craft === 'cloud') rainCloud(this, p);
+    if (this.act !== this.acted) this.actCue(p);
     if (this.y > L.h * T + 30 && !this.fly) this.dead = true;
   }
   // ---- 吞火 ----
@@ -385,7 +401,7 @@ class Enemy {
       if ((this.edge && !(L.solid(tx, below) || isOneWay(L.get(tx, below)))) || L.get(tx, here) === 5) this.dir *= -1;
     }
   }
-  // out of a 影堆 (heaps.js): it has seen the wick and comes for it; near enough it crouches, leaps, and stands winded
+  // it has seen the wick (Enemy.notice), or came out of a 影堆 (heaps.js), and comes for it; near enough it crouches, leaps, and stands winded
   stalk(L, p, sp, g, all) {
     const dx = p.cx - this.cx; if (this.actT > 0) this.actT--;
     if (this.act === 'tell' && this.actT <= 0) { this.act = 'leap'; this.dir = dx < 0 ? -1 : 1; this.vy = -HEAP.up; this.vx = this.dir * HEAP.over; this.onGround = false; }
@@ -393,7 +409,7 @@ class Enemy {
     else if (this.act === 'pant' && this.actT <= 0) this.act = null;
     else if (!this.act && this.onGround) {
       if (Math.abs(dx) > 10 && this.t % 14 === 0) this.dir = Math.sign(dx);
-      if (this.type !== 'bomber' && Math.abs(dx) < HEAP.near && Math.abs(p.y + p.h - this.y - this.h) < 30 && all.filter(o => !o.dead && (o.act === 'tell' || o.act === 'leap')).length < HEAP.atOnce) { this.act = 'tell'; this.actT = HEAP.tell; this.dir = dx < 0 ? -1 : 1; }
+      if (this.type !== 'bomber' && Math.abs(dx) < HEAP.near && Math.abs(p.y + p.h - this.y - this.h) < 30 && mayStrike(all) && footing(L, this, Math.sign(dx) * 44)) { this.act = 'tell'; this.actT = HEAP.tell; this.dir = dx < 0 ? -1 : 1; }
     }
     if (this.act !== 'leap') { // on foot: never over an edge or onto thorns
       const tx = Math.floor((this.dir > 0 ? this.x + this.w + 1 : this.x - 1) / T), below = Math.floor((this.y + this.h + 2) / T), here = Math.floor((this.y + this.h - 2) / T);
@@ -453,11 +469,13 @@ class Enemy {
   // ---- what a blow does to it (weapons.js) ----
   // thrown back: it flies, lands, and stands dazed until stunT runs out. The heavy ones (MASS) only budge under a heavy blow
   knock(vx, vy, stun, heavy) {
-    const base = MASS[this.type] != null ? MASS[this.type] : 1, m = base * (this.elite ? 1.5 : 1) * (this.sated ? 1.3 : 1);
+    const base = MASS[this.type] != null ? MASS[this.type] : 1, m = base * TIERS[this.tier].mass * (this.sated ? 1.3 : 1);
     if (this.frozenT > 0 || this.harmless) return;
+    const k = gritKnock(this, heavy); if (!k) return; // it stands (tiers.js)
+    stun *= k;
     if (this.type === 'bat' && this.state === 'hang') this.state = 'fly';
     if (this.type === 'pouncer' && this.state === 'feed') this.state = 'seek'; // it lets go of the light
-    if (!base || (m > 1.7 && !heavy)) { this.stunT = Math.max(this.stunT, Math.round(stun * 0.3)); this.kx = base ? vx * 0.15 : 0; return; }
+    if (!base || (base * (this.sated ? 1.3 : 1) > 1.7 && !heavy)) { this.stunT = Math.max(this.stunT, Math.round(stun * 0.3)); this.kx = base ? vx * 0.15 : 0; return; }
     this.kx = vx / m; if (this.fly) this.ky = vy / m * 0.8; else if (vy) { this.vy = vy / Math.sqrt(m); this.onGround = false; }
     this.stunT = Math.max(this.stunT, Math.round(stun / Math.sqrt(m)));
     if (heavy) { this.flung = 34; this.crashed = new Set([this]); }
@@ -535,8 +553,8 @@ class Enemy {
         this.dir = p.cx < this.cx ? -1 : 1;
         const dx = Math.abs(p.cx - this.cx);
         this.vx = dx > 28 ? this.dir * sp * fast : 0;
-        if (this.st > 50 / fast && dx < 74) this.next('windup');
-        else if (this.st > 150 / fast) this.next(fast > 1 && Math.random() < 0.6 ? 'toss' : 'windup');
+        if (this.st > keeperRest(50 / fast) && dx < 74) this.next('windup');
+        else if (this.st > keeperRest(150 / fast)) this.next(fast > 1 && Math.random() < 0.6 ? 'toss' : 'windup');
         break;
       }
       case 'windup':
@@ -579,7 +597,7 @@ class Enemy {
         const q = this.target;
         if (!q || q.lit) { this.next(G.posts.every(o => o.lit) ? 'walk' : 'panic'); break; }
         if (this.st % 6 === 0) Particles.list.push({ x: q.x + 2 + rnd(-3, 3), y: q.top + 8, vx: 0, vy: -rnd(0.2, 0.6), life: 20, max: 20, color: '#ffd75e', grav: 0, size: 1 });
-        if (this.st > 108 / fast) { // 1.8 s to relight a lamp (about 1.3 s once he is below half)
+        if (this.st > keeperRest(108 / fast, true)) { // 1.8 s to relight a lamp (about 1.3 s once he is below half; 困难: a fifth less)
           q.lit = true; q.tilt = 0; Sfx.play('lamp', q.x); Particles.burst(q.x + 2, q.top + 8, 14, '#ffd75e', 2, 24);
           this.next(G.posts.every(o => o.lit) ? 'walk' : 'panic');
         }
@@ -611,7 +629,7 @@ class Enemy {
       }
       case 'rest': // spent, she sinks to the ground: her head is open to a stomp
         this.y += (GY * T - this.h - 2 - this.y) * 0.08;
-        if (this.st > F.rest) { if (this.form === 'veil') this.reweave(); this.next('rise'); }
+        if (this.st > keeperRest(F.rest, true)) { if (this.form === 'veil') this.reweave(); this.next('rise'); }
         break;
       case 'rise': this.y -= F.rise * fast; if (this.y <= F.hoverY) this.next('float'); break;
       default: if (MYRA_MOVES[this.state](this, p, L, fast)) this.next(this.thenRest ? 'rest' : 'float');
@@ -674,7 +692,7 @@ class Enemy {
         this.vx = 0;
         if (F.walk) { this.vy += GRAV; moveY(this, L); } else this.y += (floorY - this.y) * 0.2;
         if (this.st === 1 && F.hesitate && Math.random() < 0.5) this.hesitate();
-        if (this.st > F.open) {
+        if (this.st > keeperRest(F.open, true)) {
           if (F.lamps) { this.lampsOut(false); healMirror(L); }
           this.next(F.lamps ? 'rise' : 'drift');
         }
@@ -748,7 +766,7 @@ class Enemy {
       case 'rest': // spent, it sinks to the floor of the belfry: the one time the wick can reach it
         this.y += (GY * T - this.h - 1 - this.y) * 0.1;
         if (this.st === 1 && Math.random() < 0.7) this.cry();
-        if (this.st > F.rest) this.next('rise');
+        if (this.st > keeperRest(F.rest, true)) this.next('rise');
         break;
       case 'rise': this.y -= 1.5 * fast; if (this.y <= F.hoverY) { this.y = F.hoverY; this.next('hover'); } break;
       case 'flare': // 黑日 flares: it rises burning, what it threw burns away, and a fire it swallowed speaks out of it

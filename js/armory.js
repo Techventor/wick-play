@@ -120,4 +120,5 @@ function tickArmsHint(p) {
   whisper(fmt(isTouch() ? t.touch : t.keys), { follow: p, kind: 'hint', life: 260 });
 }
 const armChip = R => { const W = weaponOf(R); return W ? `<span class="arm-chip" style="--c:${W.color}" title="${W.name}：${W.tap}">${W.name}${lvPips(wlvOf(R))}</span>` : ''; };
-const armPauseHTML = R => { const W = weaponOf(R); return W ? `<div class="arm-now" style="--c:${W.color}"><span class="seal">${W.g}</span><div><b>${W.name}</b> ${lvPips(wlvOf(R))}${movesHTML(W, wlvOf(R))}</div></div>` : ''; };
+const vigorCostHTML = id => { const c = VIGOR.cost[id], k = armKeys(); return `<p class="card-note">气力：${k[0]} ${c.a1} · ${k[1]} ${c.hold} · ${k[2]} ${c.down}</p>`; }; // what 气力 each way of striking takes (vigor.js)
+const armPauseHTML = R => { const W = weaponOf(R); return W ? `<div class="arm-now" style="--c:${W.color}"><span class="seal">${W.g}</span><div><b>${W.name}</b> ${lvPips(wlvOf(R))}${movesHTML(W, wlvOf(R))}${vigorCostHTML(R.weapon)}</div></div>` : ''; };

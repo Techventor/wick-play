@@ -4,7 +4,7 @@
 // Its eyes follow the pointer, its flame jumps when 点燃灯芯 is pointed at, and it hops when it is touched. 顽影 hides behind the chimney.
 const Title = { t: 0, at: null, hop: 0, flare: 0, kid: 0, duck: 0, back: null, key: '', hero: {} };
 const SEAT = { x: 392, y: 197 }; // where it sits: the ridge of the roof
-const titleShown = () => !G.run && (G.state === 'title' || G.state === 'book' || G.state === 'save');
+const titleShown = () => !G.run && (G.state === 'title' || G.state === 'book' || G.state === 'save' || G.state === 'mode');
 
 // the wick, whole, 64 × 64, sitting (drawn with the portrait painter of faces.js). The flame, eyes, scarf ends and hands are drawn live
 function heroArt(morning) {
@@ -76,6 +76,28 @@ function titleChimney(morning) { // in front of 顽影
   for (let r = 0; r < 8; r++) for (let i = -1; i < 3; i++) { const bx = x + i * 9 + (r % 2) * 4, x0 = Math.max(x, bx), x1 = Math.min(x + 22, bx + 8); if (x1 <= x0) continue; const k = morning ? 0.6 : clamp(1 - (x0 - x) / 30, 0, 1) * 0.62; R(x0, y + r * 5, x1 - x0, 4, mixHex(morning ? '#8a5144' : '#1f1c3c', morning ? '#d99a78' : '#a8604a', k + hash(i, r) * 0.12)); }
   R(x - 3, y - 6, 28, 7, INK.o); R(x - 2, y - 5, 26, 5, morning ? '#b07a62' : '#3a2f4c'); R(x - 2, y - 5, 26, 1, morning ? '#ffdcb8' : '#a8705a'); R(x + 2, y - 6, 18, 1, '#0b0814');
 }
+// 影冠: once an ending has been finished in 困难, a little dark crown with a crimson edge sits on the ridge left of the wick,
+// and one of its four gems is lit for each such ending (t the lit tips, e the edge, d the dark metal)
+const TITLE_CROWN = ['.......t.......',
+  't.....ede.....t',
+  'ee....ede....ee',
+  'ede..eddde..ede',
+  'eddeedddddeedde',
+  'eddddddddddddde',
+  'eeeeeeeeeeeeeee',
+  'eddddddddddddde',
+  'eddddddddddddde',
+  'eeeeeeeeeeeeeee'];
+const TITLE_CROWN_AT = { x: SEAT.x - 56, y: SEAT.y - 14 }; // its top left: it stands on the ridge
+function titleCrown(x, y, gems, morning) {
+  const C = { t: morning ? '#e2647c' : '#f0687f', e: morning ? '#a21d38' : '#b82843', d: morning ? '#2c1330' : '#25112f' };
+  const each = f => TITLE_CROWN.forEach((row, dy) => [...row].forEach((c, dx) => { if (c !== '.') f(x + dx, y + dy, c); }));
+  each((px, py) => R(px - 1, py - 1, 3, 3, INK.o)); each((px, py, c) => R(px, py, 1, 1, C[c])); // a line round it, then itself
+  for (let i = 0; i < 4; i++) { // the gems: dull until an ending lights them
+    const gx = x + 2 + i * 3, lit = i < gems;
+    R(gx, y + 7, 2, 2, lit ? '#ff7a2a' : morning ? '#5e2c46' : '#512747'); if (lit) { R(gx, y + 7, 2, 1, '#ffc25a'); R(gx, y + 7, 1, 1, '#fff6d8'); }
+  }
+}
 // one end of the scarf, streaming in the wind
 function titleScarf(x, y, len, w, ph, morning) {
   const t = Title.t, at = i => y + Math.sin(t * 0.055 - i * 0.16 + ph) * i * 0.14 - i * (morning ? 0.04 : 0.16), col = ['#5e1424', '#a02a34', '#dc4a40'];
@@ -98,6 +120,7 @@ function drawTitle() {
   // 顽影 comes up from behind the chimney, laughs, and is gone
   const up = Math.max(0, T0.kid); if (up > 0) { const h = Math.round(14 * Math.min(1, up / 20, (170 - up) / 14)); ctx.save(); ctx.beginPath(); ctx.rect(430, 100, 50, 53); ctx.clip(); if (h > 0) drawKid({ kind: 'chime', x: 457, y: 166 - h, hop: 0, face: -1, pose: up > 60 && up < 130 ? 'giggle' : 'idle', state: 'play', t: 0, blocks: [] }, 0); ctx.restore(); }
   titleChimney(morning);
+  const gems = Math.min(4, M.hard_endings.length); if (gems) titleCrown(TITLE_CROWN_AT.x, TITLE_CROWN_AT.y, gems, morning);
   // the wick
   const hop = Math.round(Math.abs(Math.sin(Math.min(1, T0.hop / 24) * Math.PI)) * 9), breath = Math.sin(t * 0.045) * 0.6, x = SEAT.x, y = SEAT.y - 57 - hop, cx = x - 32, flick = Math.sin(t * 0.31) * 1.4 + Math.sin(t * 0.47) * 0.8;
   if (!morning) glow(x, y + 12, 128 + flick * 2 + T0.flare * 26, '#ff9a3d', 0.34 + T0.flare * 0.12);

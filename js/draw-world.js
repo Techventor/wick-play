@@ -1100,7 +1100,7 @@ function render() {
   const sun = sunK(); // morning brings the colour back and takes the dark away
   drawDesaturate(lights, (G.rewind ? 1 : clamp(0.98 - wl * 0.52, 0.4, 0.95)) * (1 - sun));
   drawLighting(B, lights, showPlayer && !G.rewind ? G.player : null, sun);
-  ctx.save(); ctx.translate(0, -Math.round(G.camY)); Particles.draw(ctx, camX, true); drawStandGlow(L, camX); if (showPlayer && !G.rewind) { drawThrown(camX); drawWeaponAura(G.player, camX); } drawFx(camX, true); ctx.restore(); // glowing sparks (星火人间, the ember in the ash) keep their colour in the dark
+  ctx.save(); ctx.translate(0, -Math.round(G.camY)); Particles.draw(ctx, camX, true); drawStandGlow(L, camX); if (showPlayer && !G.rewind) { drawThrown(camX); drawWeaponAura(G.player, camX); drawVigor(G.player, camX); } drawFx(camX, true); ctx.restore(); // glowing sparks (星火人间, the ember in the ash) keep their colour in the dark
   if (showPlayer && !G.rewind) drawTide(camX, lights);
   if (G.flash > 0) { ctx.globalAlpha = G.flash; R(0, 0, VW, VH, '#fff0e6'); ctx.globalAlpha = 1; } // 孤焰新王: the new great candle catches
   const W = G.wood; // the warm spot in the old match's ash swells while the wick stays by it, even inside the wick's own light
